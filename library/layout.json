@@ -1,0 +1,2286 @@
+{
+  "version": 1,
+  "revision": 0,
+  "assets": [
+    {
+      "id": "material-0001",
+      "name": "电视墙柜客厅面",
+      "category": "category-0002",
+      "model": {
+        "hash": "554c17354a6530114b891beacc15603d09b63df225e2cb3e45d9578b3d27d527",
+        "width": 1,
+        "height": 0.7914695739746094,
+        "depth": 0.23063400387763977
+      },
+      "views": {
+        "front": {
+          "hash": "1afd8921b2eeb79db6029ae2e7fc4243859f70ee7cce5ed1fe65ba45591ea75d",
+          "aspect": 0.921875
+        },
+        "top": {
+          "hash": "8fd63552cc2693422e591b2aacf67f0d76cd99447ea77c38fdf8c11b26be98d4",
+          "aspect": 4.324324324324325
+        }
+      }
+    },
+    {
+      "id": "material-0002",
+      "name": "平板电视",
+      "category": "category-0003",
+      "model": {
+        "hash": "3850adaa3bdd4e02c972af70a87cc14fbbaf917d0ea2a54221fff1ee0bf5aaa0",
+        "width": 1,
+        "height": 0.5375641584396362,
+        "depth": 0.11715669929981232
+      },
+      "views": {
+        "front": {
+          "hash": "8208fd7209540fbc7a24f849a4f79caddc9e5fa35dea04964f2b5a20ffdd3301",
+          "aspect": 1.1636363636363636
+        },
+        "top": {
+          "hash": "5e7fa546379e10fc5618bb5e93d82b61243136bd45b5ce9c788c9111beab0b57",
+          "aspect": 8.64864864864865
+        }
+      }
+    },
+    {
+      "id": "material-0003",
+      "name": "单枝垂藤小盆栽",
+      "category": "general",
+      "model": {
+        "hash": "2dde84ac1f14cd0a24b64a5818c0c7ffdfdac4b00b3ada1d06d3b1a435a08401",
+        "width": 0.9961757063865662,
+        "height": 1,
+        "depth": 0.7091379165649414
+      },
+      "views": {
+        "front": {
+          "hash": "ad36bfac2990d9b838be1d4b1c34bc387afbd983be2f5e4a5dc07e22759ab2d1",
+          "aspect": 0.89375
+        },
+        "top": {
+          "hash": "c289ab5edae635f262f8cd6ad8fc0a122c6d645261127d69d70df022e072eeb0",
+          "aspect": 1.4035087719298245
+        }
+      }
+    },
+    {
+      "id": "material-0004",
+      "name": "圆形软包脚凳",
+      "category": "category-0002",
+      "model": {
+        "hash": "2b091348d8626b606ea47c807ad63d6f13a1d2982fd29f296d96ba4236346f77",
+        "width": 1,
+        "height": 0.7269049882888794,
+        "depth": 0.9777217507362366
+      },
+      "views": {
+        "front": {
+          "hash": "fe0fafcd362ec68dfba1eb36146fab630ca7a6e6847db28a6be858f4d5db4a9f",
+          "aspect": 1.1510791366906474
+        },
+        "top": {
+          "hash": "ff68413a32a184556886e9f85a92e766b90d266209d14cfb198ffbf505d6414c",
+          "aspect": 1.0223642172523961
+        }
+      }
+    },
+    {
+      "id": "material-0005",
+      "name": "奶油椭圆地毯",
+      "category": "general",
+      "model": {
+        "hash": "227d70188bd168f7904fd5b4442729d155e64cf99b24a3406af7d3b84d900da1",
+        "width": 1,
+        "height": 0.6438356041908264,
+        "depth": 0.06066545844078064
+      },
+      "views": {
+        "front": {
+          "hash": "e812e15c869b0e4a70b8847a9decdfbaa404460926f9543a3fb4cef814f2cb87",
+          "aspect": 1.0126582278481013
+        },
+        "top": {
+          "hash": "3b1e0b1e7a038e45c0b0048ce23c3de759337998c94e4cbb7b1d46631d2b7aa7",
+          "aspect": 16.842105263157894
+        }
+      }
+    },
+    {
+      "id": "material-0006",
+      "name": "奶油落地窗帘",
+      "category": "general",
+      "model": {
+        "hash": "07b134a365949566fe8a24bd908579799262bac8f244d6af0ea8ae0c3f53bdea",
+        "width": 0.7730244994163513,
+        "height": 1,
+        "depth": 0.18630512058734894
+      },
+      "views": {
+        "front": {
+          "hash": "061d99775e134ea36973b486b06182a60caa35b20c5b1fb9d43c2a83e7c81c98",
+          "aspect": 0.6375
+        },
+        "top": {
+          "hash": "4dd6cb4e3c5751881bb8eaaacccf0ba5d6ebf7a115d8b1866f5c3a18c1bfbce4",
+          "aspect": 4.1558441558441555
+        }
+      }
+    },
+    {
+      "id": "material-0007",
+      "name": "客厅落地盆栽",
+      "category": "general",
+      "model": {
+        "hash": "97abe9d6aa3392f2730e21920181fd9d164806f79fffa569a3d2af84eb185359",
+        "width": 0.6026434302330017,
+        "height": 1,
+        "depth": 0.37872806191444397
+      },
+      "views": {
+        "front": {
+          "hash": "f978446496bdccbefb152fd2c60789e29552b73ce3a50a4f500a3703af1a42f5",
+          "aspect": 0.603125
+        },
+        "top": {
+          "hash": "ef3dc76090aa77b818280ad8d35c6252010582c10191d8308282b9dfcfe6eddd",
+          "aspect": 1.592039800995025
+        }
+      }
+    },
+    {
+      "id": "material-0008",
+      "name": "布艺靠枕",
+      "category": "general",
+      "model": {
+        "hash": "3e3b3eaa854943737ea9b677d24276c23ce1e900b74dc5f9a2f9d90cb362f4c6",
+        "width": 0.9791324734687805,
+        "height": 0.6418970227241516,
+        "depth": 0.31232601404190063
+      },
+      "views": {
+        "front": {
+          "hash": "8c46673b0df91b2e5210cd3650f5dcb8def44b82709871c6ec8213b3051502af",
+          "aspect": 1.0738255033557047
+        },
+        "top": {
+          "hash": "72c4aa44dad80f49065a9f7316a3878a466ba6083f9958f20167b202b8e060af",
+          "aspect": 3.1372549019607843
+        }
+      }
+    },
+    {
+      "id": "material-0009",
+      "name": "弧形沙发",
+      "category": "category-0002",
+      "model": {
+        "hash": "72d61e534e04f05c7c09446e034891d18e11701478ab16104de04510471f00e4",
+        "width": 1,
+        "height": 0.33633026480674744,
+        "depth": 0.4635390043258667
+      },
+      "views": {
+        "front": {
+          "hash": "75e138646bc65a940e6d97c09a280e5b3e46e3f7a071c08723566a5881d1a3b8",
+          "aspect": 1.592039800995025
+        },
+        "top": {
+          "hash": "a095ac8b39c45a333c4c6d2e55175966aa6f50763284f0315286baffc8aaea2e",
+          "aspect": 2.1621621621621623
+        }
+      }
+    },
+    {
+      "id": "material-0010",
+      "name": "弧杆落地灯",
+      "category": "category-0003",
+      "model": {
+        "hash": "6ff2468d185b4a4ceaf8bceefa2e4d0dab29899cc86933875c953a9fa3054b58",
+        "width": 0.6103972792625427,
+        "height": 1,
+        "depth": 0.2820676267147064
+      },
+      "views": {
+        "front": {
+          "hash": "bffbb690c0a81e763b67b4eb6dd64c812d0f3d54a2f41c62aabdffcee9e5f477",
+          "aspect": 0.575
+        },
+        "top": {
+          "hash": "8a0c2a83eb245794a044b1d16d8b19a9975ec29ae7e349aeb42ce077851878f7",
+          "aspect": 2.1621621621621623
+        }
+      }
+    },
+    {
+      "id": "material-0011",
+      "name": "格纹搭毯",
+      "category": "general",
+      "model": {
+        "hash": "fc7bfaf6ac8e6ef758cd70968be432d47c19225b1655076de17fe5dc5e9409e6",
+        "width": 1,
+        "height": 0.23492179811000824,
+        "depth": 0.48346760869026184
+      },
+      "views": {
+        "front": {
+          "hash": "bddfde50d75f3af8ce99c59bf960333e6a62a1112e3fde9a2fb09a1106b2f7a0",
+          "aspect": 1.8497109826589595
+        },
+        "top": {
+          "hash": "99b5d9eaae06e3670c9ac810842ba278bca7c3f9d94b4d646a2b8982f2ee0690",
+          "aspect": 2.064516129032258
+        }
+      }
+    },
+    {
+      "id": "material-0012",
+      "name": "橄榄绿休闲椅",
+      "category": "category-0002",
+      "model": {
+        "hash": "c11342ec8e4c0d79099eae30dcef6a233770d08c181cc48c640a58995a4d90f6",
+        "width": 1,
+        "height": 0.9573832750320435,
+        "depth": 0.7984570860862732
+      },
+      "views": {
+        "front": {
+          "hash": "ffdd7805f666a4b5fbc23281c73cd37dde4582afda23a106b9c01771317e1d48",
+          "aspect": 0.940625
+        },
+        "top": {
+          "hash": "e6941be314f8c4c130771c9b3a06b5b650386b97a14acfc336d475a094e401b8",
+          "aspect": 1.25
+        }
+      }
+    },
+    {
+      "id": "material-0013",
+      "name": "橄榄绿方靠枕",
+      "category": "general",
+      "model": {
+        "hash": "02a09b1371cde96a0264289509fb0e722f6f1be45a79df4e952122d70ab3d11d",
+        "width": 1,
+        "height": 0.9094444513320923,
+        "depth": 0.4155727028846741
+      },
+      "views": {
+        "front": {
+          "hash": "0429a6429ff12cf3bfdc23d4ffcd02b85a15c77cd72708b471af4aa25df36675",
+          "aspect": 0.884375
+        },
+        "top": {
+          "hash": "ed3c7b04f2b9c38ddddcc22246af685af8b1303f8e9e9c070550632c8b6e018d",
+          "aspect": 2.406015037593985
+        }
+      }
+    },
+    {
+      "id": "material-0014",
+      "name": "洞石茶几",
+      "category": "category-0002",
+      "model": {
+        "hash": "9da5998a21986dca861b7e3326f38e6a66673f76811f2ee1451c63f07385aba7",
+        "width": 1,
+        "height": 0.30204346776008606,
+        "depth": 0.6741936206817627
+      },
+      "views": {
+        "front": {
+          "hash": "50cf5e64765416f572e7349a3dc20dfbbd750521eb17b457808cbd03c8f73a49",
+          "aspect": 1.6842105263157894
+        },
+        "top": {
+          "hash": "5bd23f90ce1df0c420ee58af356878aa03f29f809bd5a5b33b0cf74fefea2a9a",
+          "aspect": 1.4814814814814814
+        }
+      }
+    },
+    {
+      "id": "material-0015",
+      "name": "灰绿色封面书",
+      "category": "general",
+      "model": {
+        "hash": "9725cef5b982b34e15a91e2c8a20d91c7770c9ff1c7a53f4c3164ac7e88c22cd",
+        "width": 0.7859698534011841,
+        "height": 1,
+        "depth": 0.18776632845401764
+      },
+      "views": {
+        "front": {
+          "hash": "529593feecd4ebe722fdc2c5c0d71542d250823ef5619afb63f7791ee9630850",
+          "aspect": 0.646875
+        },
+        "top": {
+          "hash": "a8ce35a736fec7d0659cb3b969a3fdb2b857e788100a5016f72185e7c498a752",
+          "aspect": 4.2105263157894735
+        }
+      }
+    },
+    {
+      "id": "material-0016",
+      "name": "白百合花束",
+      "category": "category-0002",
+      "model": {
+        "hash": "1bea3bdfbcda78b9582c273baee9da6763429cbe5700658eed809f9b48a30766",
+        "width": 0.7487005591392517,
+        "height": 1,
+        "depth": 0.5467023849487305
+      },
+      "views": {
+        "front": {
+          "hash": "b0e384b464c679f934e2136870553d90d9f75dc879ec3b9bd1eaeeb8294cbb2f",
+          "aspect": 0.734375
+        },
+        "top": {
+          "hash": "6c04387c1a386c90b2eb52d55cc36beee391b1a1bc1a5739a1b4244fbfc49e90",
+          "aspect": 1.3675213675213675
+        }
+      }
+    },
+    {
+      "id": "material-0017",
+      "name": "米白色封面书",
+      "category": "general",
+      "model": {
+        "hash": "9a256159915190ec5a52fb095d1780150b91ea74ed5a114726ca37e8628d0a4d",
+        "width": 0.794326901435852,
+        "height": 1,
+        "depth": 0.18716062605381012
+      },
+      "views": {
+        "front": {
+          "hash": "35e25c3baf010bf35beae9a9e41e71dc0a0d0633b3ca79c48d03f974ab1af79b",
+          "aspect": 0.65
+        },
+        "top": {
+          "hash": "0db0fb5ab3c98666f3a39e242f00c972fbc065b2ea0e55bdb21967581981a0c1",
+          "aspect": 4.266666666666667
+        }
+      }
+    },
+    {
+      "id": "material-0018",
+      "name": "蝴蝶绣花靠枕",
+      "category": "general",
+      "model": {
+        "hash": "edd0be92ed28b9674ec8cb292fdb2c97e531c6c27fb88ddf681886c572c5f215",
+        "width": 1,
+        "height": 0.9202326536178589,
+        "depth": 0.4233579933643341
+      },
+      "views": {
+        "front": {
+          "hash": "e44a109e233b12e94f2e85d6f1ede588308317abb5a766e69633bf9ddd690256",
+          "aspect": 0.878125
+        },
+        "top": {
+          "hash": "07c2be9231fdc55567559f86c588068e3b675056f0d3cdbfe7d707a79b921f3f",
+          "aspect": 2.3703703703703702
+        }
+      }
+    },
+    {
+      "id": "material-0019",
+      "name": "圆角餐区地毯",
+      "category": "general",
+      "model": {
+        "hash": "778630a8edd8539633b2cb86a7e212e75178d62bdcb787ef710754498d35a412",
+        "width": 0.8909685611724854,
+        "height": 1,
+        "depth": 0.08884690701961517
+      },
+      "views": {
+        "front": {
+          "hash": "9d1645342bdc7632a830c1c86ed36b9c567dd6f339b1d47e9ca2d09a63da4fb1",
+          "aspect": 0.675
+        },
+        "top": {
+          "hash": "5d0f8cb48e725fbcca05cfe664a994fa76eae836604816da36d46b120503cc9d",
+          "aspect": 10
+        }
+      }
+    },
+    {
+      "id": "material-0020",
+      "name": "小圆玻璃花瓶",
+      "category": "general",
+      "model": {
+        "hash": "6579dd374f2870f944497a73dbb49c561e6da0befa283893d79e3a95e9cbac0f",
+        "width": 1,
+        "height": 0.9677067995071411,
+        "depth": 0.9375913739204407
+      },
+      "views": {
+        "front": {
+          "hash": "32d50d3ec0e9660644de496d0dd577b5bbde300466f4a69af675e072667a048c",
+          "aspect": 0.9625
+        },
+        "top": {
+          "hash": "cd891fbcd6c61c134f9c12fa556223e28b75e4bfcccc57dee46e18167ad68483",
+          "aspect": 1.0666666666666667
+        }
+      }
+    },
+    {
+      "id": "material-0021",
+      "name": "浅木餐桌",
+      "category": "general",
+      "model": {
+        "hash": "a960b2b20118e9ecc80e1f5163df1a1a1f600bea532f2c5ac36d563ada14ce1d",
+        "width": 1,
+        "height": 0.35129880905151367,
+        "depth": 0.4622025191783905
+      },
+      "views": {
+        "front": {
+          "hash": "b85c6d0aea2e7fb9411e1074f17f655343f951cc037e9e071ec76fe8d91af25e",
+          "aspect": 1.5609756097560976
+        },
+        "top": {
+          "hash": "df2e4483019318f1584c4727a0a34983daedf987250b8ecd6fee71ad18db35f4",
+          "aspect": 2.1621621621621623
+        }
+      }
+    },
+    {
+      "id": "material-0022",
+      "name": "蓝绣球花束",
+      "category": "general",
+      "model": {
+        "hash": "6ddc09df604fad4967ed4bd0c4b6bb55f0deceac50090bda2f57d58a0e4f3e92",
+        "width": 0.853550136089325,
+        "height": 1,
+        "depth": 0.6150833368301392
+      },
+      "views": {
+        "front": {
+          "hash": "95de1ebb0c6ea48f91913c19fb0976ad70c4113f8d66e6c4ccf5273f99555676",
+          "aspect": 0.80625
+        },
+        "top": {
+          "hash": "448fec24ff567d1a03f78e40b50fc9d73dbd3e22015f3ac10272ae26a7830b36",
+          "aspect": 1.3852813852813852
+        }
+      }
+    },
+    {
+      "id": "material-0023",
+      "name": "餐桌蕾丝垫",
+      "category": "general",
+      "model": {
+        "hash": "5d84fd47832bdd56eed2cc656ca6861c52623a4cd3a1688abf27080e579296b1",
+        "width": 1,
+        "height": 0.9886519312858582,
+        "depth": 0.06328116357326508
+      },
+      "views": {
+        "front": {
+          "hash": "28623c3736fced8fa819063255e77f395436612d6ab45d85ac7ab4886b1c3520",
+          "aspect": 0.734375
+        },
+        "top": {
+          "hash": "3f0589c4c9bc137a2423ac6ce15f6527495afeadee3b1dd8a79ccbdb95038851",
+          "aspect": 16
+        }
+      }
+    },
+    {
+      "id": "material-0024",
+      "name": "鼠尾草绿餐椅",
+      "category": "general",
+      "model": {
+        "hash": "97f089041edb21e8ceb05973710dfc9a755c980a9b1de7e869fc9f3077bdafec",
+        "width": 0.8093875646591187,
+        "height": 1,
+        "depth": 0.8246601819992065
+      },
+      "views": {
+        "front": {
+          "hash": "bc57db0bf5d515a4d9fb88cbd39e36041ae1b04d420daad85ebe5aefdde44b78",
+          "aspect": 0.834375
+        },
+        "top": {
+          "hash": "2ebed491e444e40a1a3e875d2c4b050b203f372c1f1bb0a52d9deeb3c15bdde9",
+          "aspect": 0.98125
+        }
+      }
+    },
+    {
+      "id": "material-0025",
+      "name": "厨房水龙头",
+      "category": "general",
+      "model": {
+        "hash": "bae7e9729bca3982bf1bb8a1a9e33072fd781a96d363a1d608863170a04dace4",
+        "width": 0.32837584614753723,
+        "height": 1,
+        "depth": 0.7061605453491211
+      },
+      "views": {
+        "front": {
+          "hash": "8e3218aec3e745a6d0bb46e6608021c3ff8cca592789048daeec94cdc1ce7a1a",
+          "aspect": 0.55625
+        },
+        "top": {
+          "hash": "38111f7407dfd9404e50208706e26759f8335122ba9ae18ef659bdc30985501e",
+          "aspect": 0.465625
+        }
+      }
+    },
+    {
+      "id": "material-0026",
+      "name": "双眼灶台",
+      "category": "general",
+      "model": {
+        "hash": "f99a89c99d4b75e1738f7e663bbeb91c1097e4cd0af4c15bb41c87bf174b7e4e",
+        "width": 1,
+        "height": 0.17611055076122284,
+        "depth": 0.49766695499420166
+      },
+      "views": {
+        "front": {
+          "hash": "43b16952addbe0a7116c8e7459a483c469b6f9bcdb5b120dc84dc3750620dcc4",
+          "aspect": 2.0253164556962027
+        },
+        "top": {
+          "hash": "57fc7cf50026d088a95894be3b892cfd66d34423bbb9d5359c37972ab8c0fb65",
+          "aspect": 2.0125786163522013
+        }
+      }
+    },
+    {
+      "id": "material-0027",
+      "name": "垂叶吊盆绿植",
+      "category": "general",
+      "model": {
+        "hash": "d4417c582e1727cffc1bb648ae7e46a1bbd341a8fdea63526223dbc442330cb4",
+        "width": 0.8991468548774719,
+        "height": 1,
+        "depth": 0.6645597219467163
+      },
+      "views": {
+        "front": {
+          "hash": "d5a48e5e4bf1e09735cd92d90c2b4ec6afbcf45774663dde9a79f006e4ca8b1f",
+          "aspect": 0.8375
+        },
+        "top": {
+          "hash": "36db180ad56009e2d49bf03d0a4a8eea893d146676a8eaba1af8668ddab957f1",
+          "aspect": 1.350210970464135
+        }
+      }
+    },
+    {
+      "id": "material-0028",
+      "name": "L行厨房地柜",
+      "category": "general",
+      "model": {
+        "hash": "d4d8bee168e67196b20e5687de1c7bd48f33fbb5ca4e5478143f568d4fb538f5",
+        "width": 1,
+        "height": 0.3042741119861603,
+        "depth": 0.4853174686431885
+      },
+      "views": {
+        "front": {
+          "hash": "6e0be2657682e854c41a3da27eae5d049b425994623a6eade4936cb10fdcf91a",
+          "aspect": 1.6666666666666667
+        },
+        "top": {
+          "hash": "ed69ebc748bfc15f158ca967f2f70d586d435e3c17504469137d8eb032959c12",
+          "aspect": 2.064516129032258
+        }
+      }
+    },
+    {
+      "id": "material-0029",
+      "name": "1",
+      "category": "general",
+      "model": {
+        "hash": "31472d6c4968891473cb90a4792d59cea75b85dc1343ae98558269ec0a233247",
+        "width": 0.9999999403953552,
+        "height": 0.28729262948036194,
+        "depth": 0.42262935638427734
+      },
+      "views": {
+        "front": {
+          "hash": "f8bdd8d9fbe55baf904d60a417188eb95b04b8e769e7567cfcfbc6e1da431e41",
+          "aspect": 1.702127659574468
+        },
+        "top": {
+          "hash": "9ee8e65d34850ffc4e0c644053fabd4b00523815a28c62e9a0b4a0297b4eca79",
+          "aspect": 2.3703703703703702
+        }
+      }
+    },
+    {
+      "id": "material-0030",
+      "name": "嵌入式水槽",
+      "category": "general",
+      "model": {
+        "hash": "44297bc1b8c76d5595e3cfff32036c39d3e6c5e83507c8ab3fa462f53959b0e4",
+        "width": 1,
+        "height": 0.2700731158256531,
+        "depth": 0.49180278182029724
+      },
+      "views": {
+        "front": {
+          "hash": "1bd242d3e51ecf4cd44977a39c6e4161c84555650e1db81786ffcb7bb83a4b67",
+          "aspect": 1.7486338797814207
+        },
+        "top": {
+          "hash": "ae29bff3044876097d7036434bd51f079fcf284a2d82c711490aff4becde29bf",
+          "aspect": 2.038216560509554
+        }
+      }
+    },
+    {
+      "id": "material-0031",
+      "name": "洞石半岛台",
+      "category": "general",
+      "model": {
+        "hash": "4617f82113eab94232bf77e4af1fcf6314705cd758e7370e519eea0802ad3fd0",
+        "width": 1,
+        "height": 0.33502379059791565,
+        "depth": 0.36178091168403625
+      },
+      "views": {
+        "front": {
+          "hash": "95bea159f8f872cf99c9d304ccc8288ffee9bb3540d91a0377bc4ef51c83801f",
+          "aspect": 1.5841584158415842
+        },
+        "top": {
+          "hash": "1d6695a1740078d4b370dfc3ea4035434c155e4ba48383db5ea8687d028a38c9",
+          "aspect": 2.7586206896551726
+        }
+      }
+    },
+    {
+      "id": "material-0032",
+      "name": "双人床架",
+      "category": "category-0002",
+      "model": {
+        "hash": "a48a2f1f70f71880bff65e3231d51112e3a14ee32c58162208cfc832f678e463",
+        "width": 1,
+        "height": 0.7930091023445129,
+        "depth": 0.9043172597885132
+      },
+      "views": {
+        "front": {
+          "hash": "bc964ded3cc4eca456c1957fc8773b04dafca6e7da52d02208bf9cba5a3ce5c6",
+          "aspect": 1.0810810810810811
+        },
+        "top": {
+          "hash": "1d9df15c7c7cb2edf5b9f49cd66f128e3f6958f4c2b87ba55119d2c8a9a67cc8",
+          "aspect": 1.1072664359861593
+        }
+      }
+    },
+    {
+      "id": "material-0033",
+      "name": "高颈玻璃花瓶",
+      "category": "category-0002",
+      "model": {
+        "hash": "297954c066aeec8dd6df3bdb7d5dbc2e7326ca578211fac6b58c391ead53d426",
+        "width": 0.46674755215644836,
+        "height": 1,
+        "depth": 0.39313486218452454
+      },
+      "views": {
+        "front": {
+          "hash": "e9c213e85f2aff2415165771236293b91cc4d52cdf45f1bbf47b87885ed7c9b4",
+          "aspect": 0.528125
+        },
+        "top": {
+          "hash": "8d79db7c26d878490a48cae0623fd5397556b26ce06538a73782bd9504368e4b",
+          "aspect": 1.1851851851851851
+        }
+      }
+    },
+    {
+      "id": "material-0034",
+      "name": "双人床垫",
+      "category": "category-0002",
+      "model": {
+        "hash": "c5d0b68bf0cfe77c4e2223eb4c672e4b35e6990cf54b4d6eda71caab2ccdfee5",
+        "width": 1,
+        "height": 0.2522011399269104,
+        "depth": 0.9982888698577881
+      },
+      "views": {
+        "front": {
+          "hash": "4f67f046549de6d26b538aedfea0a1ccd879d9bf7fac1e4ee67c63e33aa17a48",
+          "aspect": 1.807909604519774
+        },
+        "top": {
+          "hash": "dbcb9485b28e29e6af9af852c0dd9ce4e9412c191489bb35490418e5ba283e83",
+          "aspect": 1.0031347962382444
+        }
+      }
+    },
+    {
+      "id": "material-0035",
+      "name": "主卧大地毯",
+      "category": "category-0002",
+      "model": {
+        "hash": "98039ed6389ae017ee8d4ab2e2f0629cf506ca314483049658fb6c811a75d420",
+        "width": 1,
+        "height": 0.6238703727722168,
+        "depth": 0.05831828713417053
+      },
+      "views": {
+        "front": {
+          "hash": "b45a48dc9bac9e67519e4d76fdf88daea8071f76bc8adbc5e9b8a090af43d3bd",
+          "aspect": 1.035598705501618
+        },
+        "top": {
+          "hash": "5ec633685c03fcb68f8a95165b24e626fb380e5a875514d02d9d436a7de8cdf2",
+          "aspect": 16.842105263157894
+        }
+      }
+    },
+    {
+      "id": "material-0036",
+      "name": "主卧超长衣柜",
+      "category": "category-0002",
+      "model": {
+        "hash": "c6bf51e8bd5851c883d9c2c3bf19ef3c289f6e822a71ccda8c9519316ff290c9",
+        "width": 1,
+        "height": 0.5010421872138977,
+        "depth": 0.21448804438114166
+      },
+      "views": {
+        "front": {
+          "hash": "e9f2a5b2462b8809a71c6fa50844501294fa2ed10329b04d05c40c081a0da06a",
+          "aspect": 1.245136186770428
+        },
+        "top": {
+          "hash": "f00e9d31c68a96b289e2a09a5a035ed618fd1a6eae241c882cb37cb7a7169366",
+          "aspect": 4.63768115942029
+        }
+      }
+    },
+    {
+      "id": "material-0037",
+      "name": "书桌",
+      "category": "category-0002",
+      "model": {
+        "hash": "86743550a718ee499e40d0810308c81c1fd0681a9d7f551df265da025f63338c",
+        "width": 1,
+        "height": 0.376726359128952,
+        "depth": 0.3039535880088806
+      },
+      "views": {
+        "front": {
+          "hash": "0feb862d06b291fe7417b09f699d9ca755fcfcfe6dfe4c5a60bf56b879c0607a",
+          "aspect": 1.4814814814814814
+        },
+        "top": {
+          "hash": "3761d40fa97ba0576ac60a487e086696952bcc9ad7f99169d8fcb58b9e9d9a5b",
+          "aspect": 3.2989690721649483
+        }
+      }
+    },
+    {
+      "id": "material-0038",
+      "name": "人工学座椅",
+      "category": "category-0002",
+      "model": {
+        "hash": "f1dfe0498c2e3ec572a1decb4e312503aca2d2a6d5c8d414af89c4c6ec5ec956",
+        "width": 0.5956143140792847,
+        "height": 1,
+        "depth": 0.5987869501113892
+      },
+      "views": {
+        "front": {
+          "hash": "9594c21b756b5debf0478c7963c01bb5979a7207de7dcf0f824e250c38cf4eaf",
+          "aspect": 0.66875
+        },
+        "top": {
+          "hash": "b04f499d8dfce86fce7e9c7743da3e3d7e4301d47b9aad4fe239cab0a8f2ae95",
+          "aspect": 0.99375
+        }
+      }
+    },
+    {
+      "id": "material-0039",
+      "name": "笔记本电脑",
+      "category": "category-0002",
+      "model": {
+        "hash": "44092dbc4d424b15cdd5f2bae8258f5c88d7491ebd68dd735fb4716007de762d",
+        "width": 1,
+        "height": 0.7289280891418457,
+        "depth": 0.9711466431617737
+      },
+      "views": {
+        "front": {
+          "hash": "0cb1596e9f5d22f45d4948d3ae3d541056bcd0e439110e51e781c270dda4bdeb",
+          "aspect": 1.146953405017921
+        },
+        "top": {
+          "hash": "73feb9b18ca2b63924f4f43d3956819a3f42d92fb8101363edc41368b988c862",
+          "aspect": 1.0289389067524115
+        }
+      }
+    },
+    {
+      "id": "material-0040",
+      "name": "双人床",
+      "category": "category-0002",
+      "model": {
+        "hash": "6fbf3d8d93c9576507e76992bd7df557f39dfa40746794f147a7fa1253991147",
+        "width": 1,
+        "height": 0.8060421347618103,
+        "depth": 0.7768269777297974
+      },
+      "views": {
+        "front": {
+          "hash": "d3a3b94b61895a1393ba73c45f55e1d1a6e4b112322a03a884c90fa91888ab04",
+          "aspect": 1.0423452768729642
+        },
+        "top": {
+          "hash": "4a5f310dc405cc229f2e2a5b97734e20cbde53c2e96a15a7d6d9c1f390b15e33",
+          "aspect": 1.285140562248996
+        }
+      }
+    },
+    {
+      "id": "material-0041",
+      "name": "双人床垫（薄）",
+      "category": "category-0002",
+      "model": {
+        "hash": "034bde9c7cf947e12a7fca0425b52c65e0f378f3bf12389286e3b3b7401831b1",
+        "width": 0.9557497501373291,
+        "height": 0.056756846606731415,
+        "depth": 1
+      },
+      "views": {
+        "front": {
+          "hash": "ce676b63f35372887af1cafa36f2bc0fe4c8cfa3ac06a7ce2c751c2654b77968",
+          "aspect": 2.335766423357664
+        },
+        "top": {
+          "hash": "dc97cd04cf3d4b8c7f006f622306198bc8995bbb33814af66c3eb71ff6791fc1",
+          "aspect": 0.95625
+        }
+      }
+    },
+    {
+      "id": "material-0042",
+      "name": "床单",
+      "category": "category-0002",
+      "model": {
+        "hash": "89c32e26bd8f7acb08715fd5dae8e8f5daba8bd07d144c3c360920e337103e69",
+        "width": 0.9531798362731934,
+        "height": 0.2042594999074936,
+        "depth": 1.0000001192092896
+      },
+      "views": {
+        "front": {
+          "hash": "7f745c1c1177839cb20e9bbed33fdf534d28b46233ee0696c3a234fe73a692e9",
+          "aspect": 1.893491124260355
+        },
+        "top": {
+          "hash": "95590201d9525633db03830d232156e72a135d1ee76c8851933a056edc47029c",
+          "aspect": 0.953125
+        }
+      }
+    },
+    {
+      "id": "material-0043",
+      "name": "双人床",
+      "category": "category-0002",
+      "model": {
+        "hash": "28ac06830b59d58d1593aa84a3526e5608eecbd53386605780cc7d1fc6db4713",
+        "width": 0.8282530903816223,
+        "height": 0.4360463321208954,
+        "depth": 1
+      },
+      "views": {
+        "front": {
+          "hash": "be7c008cc9fb86f75393cb52d4af4f7c6859d3b462d95742617399e7c0d5b4b0",
+          "aspect": 1.391304347826087
+        },
+        "top": {
+          "hash": "5a9351d073338fa148dc0426f01ba0f8232499f139796c22183dec30477a8dc5",
+          "aspect": 0.828125
+        }
+      }
+    },
+    {
+      "id": "material-0044",
+      "name": "奶油格缝凳垫",
+      "category": "category-0002",
+      "model": {
+        "hash": "49a5e5532c08523266ca536621dcc1bf93c4d97d82d729e787975877b5fc7add",
+        "width": 1,
+        "height": 0.24767953157424927,
+        "depth": 0.48607730865478516
+      },
+      "views": {
+        "front": {
+          "hash": "150f1d70cbcbb069109f5f1296ebe9a3200db09a80ea256b267383c49389b910",
+          "aspect": 1.807909604519774
+        },
+        "top": {
+          "hash": "b54974478872a5414d544b19ef1f7b87f0c37f824c3b4c573011a01a201c3d66",
+          "aspect": 2.051282051282051
+        }
+      }
+    },
+    {
+      "id": "material-0045",
+      "name": "换鞋凳地柜",
+      "category": "category-0002",
+      "model": {
+        "hash": "b767e3d4d333f4730ce00f512c9b51afb001ac5347492cd73cde59c696f89ed2",
+        "width": 1,
+        "height": 0.5681484937667847,
+        "depth": 0.5339521765708923
+      },
+      "views": {
+        "front": {
+          "hash": "785a5223d0afe39dfe8bb6d5c09e6ab4585d0e3d15bb562c9b52df36b8f8b081",
+          "aspect": 1.2260536398467432
+        },
+        "top": {
+          "hash": "27bf0197731d3ce79cac87ac7c65ca9635609faf95a78b3813a16de1bf125405",
+          "aspect": 1.871345029239766
+        }
+      }
+    },
+    {
+      "id": "material-0046",
+      "name": "玄关镜",
+      "category": "category-0002",
+      "model": {
+        "hash": "440c2cab1d96481b499684edbc938f1659e05f7eeee0e5c5f25bb30dc3e4da94",
+        "width": 0.4264777600765228,
+        "height": 1,
+        "depth": 0.06790430843830109
+      },
+      "views": {
+        "front": {
+          "hash": "6c9a0857f0e416eb39bd91188a8c2009be5529a2170ed81ff2129a406ba17169",
+          "aspect": 0.371875
+        },
+        "top": {
+          "hash": "3d191f2dde3d6432897e1ce1ac226dabd3052e652ba0dfb7f0d34d2a73e7e0b4",
+          "aspect": 6.2745098039215685
+        }
+      }
+    },
+    {
+      "id": "material-0047",
+      "name": "通高鞋衣柜",
+      "category": "category-0002",
+      "model": {
+        "hash": "813f34b79b6519476c3a0c79c2e6ec9232eae177780227572ca647fc2a3888af",
+        "width": 0.34440648555755615,
+        "height": 1,
+        "depth": 0.17928680777549744
+      },
+      "views": {
+        "front": {
+          "hash": "b5972d72d83cb32de56bc1198d88d494bdad3870fe08be744682c353859adffd",
+          "aspect": 0.3625
+        },
+        "top": {
+          "hash": "e2b9df776a3c7a1b08b1b80905c7ae3b03d2bf28fefca3e73dfe45c8ffda8d87",
+          "aspect": 1.9161676646706587
+        }
+      }
+    },
+    {
+      "id": "material-0048",
+      "name": "编制入户门垫",
+      "category": "category-0002",
+      "model": {
+        "hash": "56272608f3dddb34184c2274169ccc405d88df8a4b34f9a73cb068d4e0a21632",
+        "width": 1,
+        "height": 0.6091841459274292,
+        "depth": 0.08500244468450546
+      },
+      "views": {
+        "front": {
+          "hash": "f29870363bba3377eb08ca6b2613127405d0cf48399cc29914b2e59665547144",
+          "aspect": 1.06312292358804
+        },
+        "top": {
+          "hash": "37c67f5afa25b1e8ef09e8bf91326db5badce9c44ab20f230277d285e58d73f7",
+          "aspect": 11.851851851851851
+        }
+      }
+    },
+    {
+      "id": "material-0049",
+      "name": "多肉",
+      "category": "general",
+      "model": {
+        "hash": "a9ce5deb628606f7c52cabe146d1252815b8af6e32bfe4e71471b13233f8ce40",
+        "width": 0.9761245250701904,
+        "height": 1,
+        "depth": 0.7990350127220154
+      },
+      "views": {
+        "front": {
+          "hash": "c1d7349c97c1f72b8c48922541e37e52468477fc0c04cae63512775bca8eb743",
+          "aspect": 0.903125
+        },
+        "top": {
+          "hash": "dfb78cc7f9318099a9339737f4e63ef554fe2cefcb25f2be883a293fa83a7604",
+          "aspect": 1.2213740458015268
+        }
+      }
+    },
+    {
+      "id": "material-0050",
+      "name": "竹编洗衣篮",
+      "category": "general",
+      "model": {
+        "hash": "1ff95b4563c616b06cc651ced58ee0cc3f35038bc30429629cb1e042a2bfe441",
+        "width": 1,
+        "height": 0.72795170545578,
+        "depth": 0.6377668380737305,
+        "triangles": 49036
+      },
+      "views": {
+        "front": {
+          "hash": "b76379b51efc5481a6a49ebdb997684c2679c02247522cb07f2736c604fa7aae",
+          "aspect": 1.0810810810810811
+        },
+        "top": {
+          "hash": "5da1cfea052d26f32b0dbfda32a319eb9a2e926ef593df4117e5404e3240da40",
+          "aspect": 1.5686274509803921
+        }
+      }
+    },
+    {
+      "id": "material-0051",
+      "name": "小夜灯",
+      "category": "general",
+      "model": {
+        "hash": "f12b7233de933d0778778ed8ab5b4eb94fdf1f4eb2c7d75d65649b5d3f03781e",
+        "width": 0.6808311939239502,
+        "height": 1,
+        "depth": 0.6772226691246033,
+        "triangles": 49750
+      },
+      "views": {
+        "front": {
+          "hash": "2fa7bbaed3e0d4e987607cbb716bd27025634d263bf9877d6936f31ab4a16dbf",
+          "aspect": 0.734375
+        },
+        "top": {
+          "hash": "b239331c51ef7c57fe3db5abfc49e33470b7cef9634889dee0879be94e12e93a",
+          "aspect": 1.0062893081761006
+        }
+      }
+    },
+    {
+      "id": "material-0052",
+      "name": "小座椅",
+      "category": "general",
+      "model": {
+        "hash": "7d853c20fcaa486d8ec1a3b33c1b4133f8c7d6b04c2537cf0fc35b1d316934c2",
+        "width": 0.9991272687911987,
+        "height": 0.8736090660095215,
+        "depth": 1,
+        "triangles": 48938
+      },
+      "views": {
+        "front": {
+          "hash": "fd78b6ba2a5809dc56f8902676da323ee9ffb38c7aca23bbbb02b8fc025ed539",
+          "aspect": 1.035598705501618
+        },
+        "top": {
+          "hash": "0b5e351abca48037329bba38bfd144ca74d408cf0502ff349381da8024ce2b45",
+          "aspect": 1
+        }
+      }
+    },
+    {
+      "id": "material-0053",
+      "name": "烘干机",
+      "category": "general",
+      "model": {
+        "hash": "be394d4f48805d682631797c044ff773afa9a5ba4d7159510f253c15ff81d2e1",
+        "width": 0.7519794702529907,
+        "height": 1,
+        "depth": 0.667248547077179,
+        "triangles": 48346
+      },
+      "views": {
+        "front": {
+          "hash": "89a21a79b5132c0df2018c7b364d89878bdb28647b04b722d65a73a568aeb908",
+          "aspect": 0.76875
+        },
+        "top": {
+          "hash": "92ab904d032120c842a4b4d5ee00e20d822490d2894f11e7a706e83701f473d3",
+          "aspect": 1.1267605633802817
+        }
+      }
+    },
+    {
+      "id": "material-0054",
+      "name": "组合柜",
+      "category": "general",
+      "model": {
+        "hash": "5ef5116c6a191cd37346ebe642c669b451be9c9f2fcd778998e2b41f55ffaa1c",
+        "width": 0.6626912355422974,
+        "height": 1,
+        "depth": 0.35368403792381287,
+        "triangles": 47168
+      },
+      "views": {
+        "front": {
+          "hash": "78b013064a6a83f0e664cdb05d14b24efe9e5d24ce1ca9c643878153fd294df5",
+          "aspect": 0.63125
+        },
+        "top": {
+          "hash": "12530af7eb1bb5f00370887283c13047d92c492d26c3cdc832ae0966c6a0b60e",
+          "aspect": 1.871345029239766
+        }
+      }
+    },
+    {
+      "id": "material-0055",
+      "name": "洗衣机",
+      "category": "general",
+      "model": {
+        "hash": "cdbdffd9a72e2882a4ce2845d843b899aa8bad84aa88d25196980e3460061404",
+        "width": 0.7695373296737671,
+        "height": 1,
+        "depth": 0.6909210085868835,
+        "triangles": 48146
+      },
+      "views": {
+        "front": {
+          "hash": "046b8b358f5fc49633d87fee1878eae6f6dd6c36dc7395f8dcf9eaddbac4d172",
+          "aspect": 0.784375
+        },
+        "top": {
+          "hash": "d95e8f4554a6762dc3c07ece37083802a3b23d44348417085a901106f0f25b71",
+          "aspect": 1.1149825783972125
+        }
+      }
+    },
+    {
+      "id": "material-0056",
+      "name": "马桶",
+      "category": "general",
+      "model": {
+        "hash": "1f397f18b50177a925f2f63ea368043abeda22ae0fbf616b140c0a21751974f8",
+        "width": 0.6085699200630188,
+        "height": 1,
+        "depth": 0.8473211526870728,
+        "triangles": 48510
+      },
+      "views": {
+        "front": {
+          "hash": "2e82c8bba83df535201d016916841d6048d2b1d98993df8b070d56c839ba18d7",
+          "aspect": 0.746875
+        },
+        "top": {
+          "hash": "36ea0b2710c5573b2c1cbddf3a9d5904eb958d290622b67bb551f8eb009ec743",
+          "aspect": 0.71875
+        }
+      }
+    },
+    {
+      "id": "material-0057",
+      "name": "智能开关",
+      "category": "general",
+      "model": {
+        "hash": "cb2bbe706fcb2d89529c7620f21af34084c01d7162b93cf23a3586b74b708a8f",
+        "width": 1,
+        "height": 1,
+        "depth": 0.09965801984071732,
+        "triangles": 9324
+      },
+      "views": {
+        "front": {
+          "hash": "36a68a338b3ea20ae9b333e0290a00a17ac2661aab587cc968d834a5d5fcab90",
+          "aspect": 0.740625
+        },
+        "top": {
+          "hash": "b1bc1fb4e13e6152360bccdd9f0426642d7164de3dcd1beca3a73b9639b53969",
+          "aspect": 10
+        }
+      }
+    },
+    {
+      "id": "material-0058",
+      "name": "洗漱台",
+      "category": "general",
+      "model": {
+        "hash": "aae78d291516f41da816fb64dc4815eaf33f2541862cd59ee119cf47260cb1bb",
+        "width": 0.686370313167572,
+        "height": 1,
+        "depth": 0.44699564576148987,
+        "triangles": 51381
+      },
+      "views": {
+        "front": {
+          "hash": "6cb9c46c6baef36e0f7b98e2d008f32c6cd1553068ba7cd0a5b7e2700e3fb387",
+          "aspect": 0.671875
+        },
+        "top": {
+          "hash": "f986d98879b0df8bcd589634fdf72a719c2036c72a198ba02dda2487c9d55b90",
+          "aspect": 1.5384615384615385
+        }
+      }
+    },
+    {
+      "id": "material-0059",
+      "name": "组合智能马桶",
+      "category": "general",
+      "model": {
+        "hash": "307bc8876c27bad4d222be42e8d286be1b5eb707ebc5cd26db115aca9ded7dda",
+        "width": 0.9667806029319763,
+        "height": 0.9999999403953552,
+        "depth": 0.8817782998085022,
+        "triangles": 37707
+      },
+      "views": {
+        "front": {
+          "hash": "8ce545a36498f4cdc2d1eda59417fbb627cf1648f593f5254517a79277785bbf",
+          "aspect": 0.91875
+        },
+        "top": {
+          "hash": "517d8507b9866dc6f54c269faa2937743ca218094260adf0575d18e79d2152f7",
+          "aspect": 1.095890410958904
+        }
+      }
+    },
+    {
+      "id": "material-0060",
+      "name": "淋浴房",
+      "category": "general",
+      "model": {
+        "hash": "d09bcacccfb283dedbcfa2647d8b646b57048f754d61c4a9810ca3754c0814e4",
+        "width": 0.618954598903656,
+        "height": 1,
+        "depth": 0.6590131521224976,
+        "triangles": 48341
+      },
+      "views": {
+        "front": {
+          "hash": "589b1a429af20aa442109cbe90dabcd058c3fa3f41ca484d374e96e7352c6778",
+          "aspect": 0.7
+        },
+        "top": {
+          "hash": "26441d90e1d774273c9586701d9474cd9d319cd929c8ebb70a220b32660151b4",
+          "aspect": 0.940625
+        }
+      }
+    },
+    {
+      "id": "material-0061",
+      "name": "毛巾收纳柜",
+      "category": "general",
+      "model": {
+        "hash": "35a646a422e5952a64576a8175db12f2c71d8bcb1e4c04fc77bb55e6573ef851",
+        "width": 0.40302881598472595,
+        "height": 1,
+        "depth": 0.37909141182899475,
+        "triangles": 51343
+      },
+      "views": {
+        "front": {
+          "hash": "c208b202c5aeb2e9549f0eb291b5a7aa7ca4b81f0434dd87e179812e0d86a796",
+          "aspect": 0.484375
+        },
+        "top": {
+          "hash": "688f6352fe798f5080f0636a08337adf4adee1a7524331e3f50ae4f3c57b4593",
+          "aspect": 1.06312292358804
+        }
+      }
+    }
+  ],
+  "categories": [
+    {
+      "id": "general",
+      "name": "未分类"
+    },
+    {
+      "id": "category-0002",
+      "name": "家具"
+    },
+    {
+      "id": "category-0003",
+      "name": "家电"
+    }
+  ],
+  "items": [
+    {
+      "id": "placed-0001",
+      "assetId": "material-0001",
+      "x": 6.78,
+      "z": 8.06,
+      "size": 3.52,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0002",
+      "assetId": "material-0002",
+      "x": 6.86,
+      "z": 7.99,
+      "size": 2.48,
+      "rotation": 270,
+      "locked": true,
+      "y": 1.166,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0001"
+    },
+    {
+      "id": "placed-0003",
+      "assetId": "material-0009",
+      "x": 0.8,
+      "z": 7.891,
+      "size": 3.35,
+      "rotation": 90,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0004",
+      "assetId": "material-0018",
+      "x": 0.593,
+      "z": 8.784,
+      "size": 0.56,
+      "rotation": 254,
+      "locked": true,
+      "y": 0.591,
+      "pitch": -28,
+      "roll": 1,
+      "supportId": "placed-0003"
+    },
+    {
+      "id": "placed-0005",
+      "assetId": "material-0005",
+      "x": 3.61,
+      "z": 8.455,
+      "size": 6,
+      "rotation": 90,
+      "locked": true,
+      "y": 0,
+      "pitch": 90,
+      "roll": 0
+    },
+    {
+      "id": "placed-0006",
+      "assetId": "material-0003",
+      "x": 6.637,
+      "z": 9.584,
+      "size": 1,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.372,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0001"
+    },
+    {
+      "id": "placed-0007",
+      "assetId": "material-0007",
+      "x": 0.83,
+      "z": 11.815,
+      "size": 1.66,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0008",
+      "assetId": "material-0008",
+      "x": 0.692,
+      "z": 7.143,
+      "size": 0.98,
+      "rotation": 96,
+      "locked": true,
+      "y": 0.599,
+      "pitch": 24,
+      "roll": 0,
+      "supportId": "placed-0003"
+    },
+    {
+      "id": "placed-0009",
+      "assetId": "material-0014",
+      "x": 3.298,
+      "z": 8.772,
+      "size": 2.83,
+      "rotation": 98,
+      "locked": true,
+      "y": 0.354,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0005"
+    },
+    {
+      "id": "placed-0010",
+      "assetId": "material-0004",
+      "x": 4.49,
+      "z": 10.335,
+      "size": 0.8,
+      "rotation": 0,
+      "locked": false,
+      "y": 0.315,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0005"
+    },
+    {
+      "id": "placed-0011",
+      "assetId": "material-0012",
+      "x": 3.754,
+      "z": 6.769,
+      "size": 1,
+      "rotation": 135,
+      "locked": true,
+      "y": 0.321,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0005"
+    },
+    {
+      "id": "placed-0012",
+      "assetId": "material-0018",
+      "x": 3.7,
+      "z": 6.75,
+      "size": 0.6,
+      "rotation": 315,
+      "locked": true,
+      "y": 0.845,
+      "pitch": -18,
+      "roll": 0,
+      "supportId": "placed-0011"
+    },
+    {
+      "id": "placed-0013",
+      "assetId": "material-0029",
+      "x": 1.375,
+      "z": 0.581,
+      "size": 2.75,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0014",
+      "assetId": "material-0026",
+      "x": 0.255,
+      "z": 0.69,
+      "size": 0.65,
+      "rotation": 90,
+      "locked": true,
+      "y": 0.723,
+      "pitch": 0,
+      "roll": -3,
+      "supportId": "placed-0013"
+    },
+    {
+      "id": "placed-0015",
+      "assetId": "material-0030",
+      "x": 1.45,
+      "z": 0.25,
+      "size": 0.75,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.596,
+      "pitch": 2,
+      "roll": 0,
+      "supportId": "placed-0013"
+    },
+    {
+      "id": "placed-0016",
+      "assetId": "material-0025",
+      "x": 1.469,
+      "z": 0.108,
+      "size": 0.1,
+      "rotation": 180,
+      "locked": true,
+      "y": 0.798,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0015"
+    },
+    {
+      "id": "placed-0017",
+      "assetId": "material-0031",
+      "x": 1.25,
+      "z": 3.941,
+      "size": 2,
+      "rotation": 180,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0018",
+      "assetId": "material-0004",
+      "x": 0.763,
+      "z": 4.971,
+      "size": 0.6,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0019",
+      "assetId": "material-0004",
+      "x": 1.842,
+      "z": 4.973,
+      "size": 0.6,
+      "rotation": 45,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0020",
+      "assetId": "material-0035",
+      "x": 14.063,
+      "z": 1.553,
+      "size": 3,
+      "rotation": 90,
+      "locked": false,
+      "y": 0,
+      "pitch": -90,
+      "roll": 0
+    },
+    {
+      "id": "placed-0021",
+      "assetId": "material-0036",
+      "x": 18.02,
+      "z": 5.966,
+      "size": 3.56,
+      "rotation": 180,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0022",
+      "assetId": "material-0037",
+      "x": 19.473,
+      "z": 2.598,
+      "size": 2.15,
+      "rotation": 90,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0023",
+      "assetId": "material-0039",
+      "x": 19.515,
+      "z": 2.677,
+      "size": 0.52,
+      "rotation": 270,
+      "locked": true,
+      "y": 0.802,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0022",
+      "device": "none"
+    },
+    {
+      "id": "placed-0024",
+      "assetId": "material-0038",
+      "x": 18.765,
+      "z": 2.696,
+      "size": 0.77,
+      "rotation": 90,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0025",
+      "assetId": "material-0043",
+      "x": 14.002,
+      "z": 1.231,
+      "size": 2,
+      "rotation": 0,
+      "locked": false,
+      "y": 0.14,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0020"
+    },
+    {
+      "id": "placed-0026",
+      "assetId": "material-0047",
+      "x": 7.056,
+      "z": 11.224,
+      "size": 0.93,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0027",
+      "assetId": "material-0048",
+      "x": 12.176,
+      "z": 11.9,
+      "size": 1.18,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 90,
+      "roll": 0
+    },
+    {
+      "id": "placed-0028",
+      "assetId": "material-0033",
+      "x": 6.597,
+      "z": 6.49,
+      "size": 0.28,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.673,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0001"
+    },
+    {
+      "id": "placed-0029",
+      "assetId": "material-0016",
+      "x": 6.597,
+      "z": 6.49,
+      "size": 0.41,
+      "rotation": 0,
+      "locked": true,
+      "y": 1.01,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0028"
+    },
+    {
+      "id": "placed-0030",
+      "assetId": "material-0047",
+      "x": 7.655,
+      "z": 10.524,
+      "size": 0.93,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0031",
+      "assetId": "material-0045",
+      "x": 8.613,
+      "z": 10.505,
+      "size": 1,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0032",
+      "assetId": "material-0044",
+      "x": 8.633,
+      "z": 10.511,
+      "size": 1,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.568,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0031"
+    },
+    {
+      "id": "placed-0033",
+      "assetId": "material-0046",
+      "x": 8.681,
+      "z": 12.227,
+      "size": 0.6,
+      "rotation": 180,
+      "locked": true,
+      "y": 0.5,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0034",
+      "assetId": "material-0049",
+      "x": 19.636,
+      "z": 1.73,
+      "size": 0.4,
+      "rotation": 90,
+      "y": 0.801,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0022"
+    },
+    {
+      "id": "placed-0035",
+      "assetId": "material-0019",
+      "x": 9.873,
+      "z": 7.612,
+      "size": 2.7,
+      "rotation": 90,
+      "y": 0,
+      "pitch": -90,
+      "roll": 0
+    },
+    {
+      "id": "placed-0036",
+      "assetId": "material-0021",
+      "x": 9.905,
+      "z": 7.645,
+      "size": 1.91,
+      "rotation": 0,
+      "y": 0.239,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0035"
+    },
+    {
+      "id": "placed-0037",
+      "assetId": "material-0024",
+      "x": 9.353,
+      "z": 8.582,
+      "size": 0.7,
+      "rotation": 0,
+      "y": 0.214,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0035"
+    },
+    {
+      "id": "placed-0038",
+      "assetId": "material-0024",
+      "x": 10.491,
+      "z": 8.574,
+      "size": 0.7,
+      "rotation": 0,
+      "y": 0.216,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0035"
+    },
+    {
+      "id": "placed-0039",
+      "assetId": "material-0024",
+      "x": 9.279,
+      "z": 6.681,
+      "size": 0.7,
+      "rotation": 180,
+      "y": 0.212,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0035"
+    },
+    {
+      "id": "placed-0040",
+      "assetId": "material-0024",
+      "x": 10.518,
+      "z": 6.684,
+      "size": 0.7,
+      "rotation": 225,
+      "y": 0.225,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0035"
+    },
+    {
+      "id": "placed-0041",
+      "assetId": "material-0020",
+      "x": 9.88,
+      "z": 7.639,
+      "size": 0.5,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.908,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0036"
+    },
+    {
+      "id": "placed-0042",
+      "assetId": "material-0022",
+      "x": 9.87,
+      "z": 7.64,
+      "size": 0.7,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.936,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0041"
+    },
+    {
+      "id": "placed-0043",
+      "assetId": "material-0054",
+      "x": 11.616,
+      "z": 0.308,
+      "size": 1.01,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0044",
+      "assetId": "material-0052",
+      "x": 11.361,
+      "z": 1.063,
+      "size": 0.37,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0045",
+      "assetId": "material-0045",
+      "x": 12.54,
+      "z": 0.227,
+      "size": 0.85,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0046",
+      "assetId": "material-0033",
+      "x": 12.335,
+      "z": 0.148,
+      "size": 0.2,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.483,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0045"
+    },
+    {
+      "id": "placed-0047",
+      "assetId": "material-0016",
+      "x": 12.335,
+      "z": 0.148,
+      "size": 0.3,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.719,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0046"
+    },
+    {
+      "id": "placed-0048",
+      "assetId": "material-0055",
+      "x": 11.413,
+      "z": 1.801,
+      "size": 0.77,
+      "rotation": 270,
+      "locked": false,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0049",
+      "assetId": "material-0055",
+      "x": 11.41,
+      "z": 1.773,
+      "size": 0.77,
+      "rotation": 270,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0048"
+    },
+    {
+      "id": "placed-0050",
+      "assetId": "material-0053",
+      "x": 11.406,
+      "z": 2.564,
+      "size": 0.75,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0051",
+      "assetId": "material-0053",
+      "x": 11.392,
+      "z": 2.56,
+      "size": 0.75,
+      "rotation": 270,
+      "locked": true,
+      "y": 0.997,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0050"
+    },
+    {
+      "id": "placed-0052",
+      "assetId": "material-0050",
+      "x": 11.455,
+      "z": 3.091,
+      "size": 0.5,
+      "rotation": 0,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0053",
+      "assetId": "material-0057",
+      "x": 7.14,
+      "z": 4,
+      "size": 0.2,
+      "rotation": 90,
+      "locked": true,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0054",
+      "assetId": "material-0057",
+      "x": 10.08,
+      "z": 4.07,
+      "size": 0.2,
+      "rotation": 180,
+      "locked": true,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0055",
+      "assetId": "material-0057",
+      "x": 11.5,
+      "z": 4.069,
+      "size": 0.2,
+      "rotation": 180,
+      "locked": true,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0056",
+      "assetId": "material-0057",
+      "x": 13.1,
+      "z": 5.97,
+      "size": 0.2,
+      "rotation": 270,
+      "locked": true,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0057",
+      "assetId": "material-0057",
+      "x": 12.8,
+      "z": 12.35,
+      "size": 0.2,
+      "rotation": 180,
+      "locked": true,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0058",
+      "assetId": "material-0045",
+      "x": 15.495,
+      "z": 0.298,
+      "size": 1,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0059",
+      "assetId": "material-0051",
+      "x": 15.245,
+      "z": 0.28,
+      "size": 0.3,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.568,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0058"
+    },
+    {
+      "id": "placed-0060",
+      "assetId": "material-0020",
+      "x": 15.807,
+      "z": 0.268,
+      "size": 0.3,
+      "rotation": 0,
+      "y": 0.568,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0058"
+    },
+    {
+      "id": "placed-0061",
+      "assetId": "material-0022",
+      "x": 15.807,
+      "z": 0.268,
+      "size": 0.3,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.69,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0060"
+    },
+    {
+      "id": "placed-0062",
+      "assetId": "material-0060",
+      "x": 7.98,
+      "z": 0.723,
+      "size": 1.3,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0063",
+      "assetId": "material-0058",
+      "x": 7.541,
+      "z": 3.593,
+      "size": 0.91,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0064",
+      "assetId": "material-0059",
+      "x": 10.594,
+      "z": 0.319,
+      "size": 0.7,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0065",
+      "assetId": "material-0061",
+      "x": 7.636,
+      "z": 2.25,
+      "size": 0.7,
+      "rotation": 270,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0066",
+      "assetId": "material-0043",
+      "x": 18.593,
+      "z": 11.36,
+      "size": 2,
+      "rotation": 90,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0067",
+      "assetId": "material-0036",
+      "x": 19.474,
+      "z": 7.874,
+      "size": 3,
+      "rotation": 90,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0068",
+      "assetId": "material-0037",
+      "x": 15.243,
+      "z": 6.774,
+      "size": 2,
+      "rotation": 180,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0069",
+      "assetId": "material-0038",
+      "x": 15.483,
+      "z": 7.581,
+      "size": 0.6,
+      "rotation": 315,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0070",
+      "assetId": "material-0017",
+      "x": 14.411,
+      "z": 6.749,
+      "size": 0.3,
+      "rotation": 180,
+      "locked": false,
+      "y": 0.748,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0068"
+    },
+    {
+      "id": "placed-0071",
+      "assetId": "material-0015",
+      "x": 14.427,
+      "z": 6.616,
+      "size": 0.3,
+      "rotation": 180,
+      "locked": false,
+      "y": 0.743,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0068"
+    },
+    {
+      "id": "placed-0072",
+      "assetId": "material-0015",
+      "x": 14.407,
+      "z": 6.813,
+      "size": 0.3,
+      "rotation": 0,
+      "locked": false,
+      "y": 0.749,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0068"
+    },
+    {
+      "id": "placed-0073",
+      "assetId": "material-0015",
+      "x": 14.408,
+      "z": 6.681,
+      "size": 0.3,
+      "rotation": 0,
+      "locked": false,
+      "y": 0.746,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0068"
+    },
+    {
+      "id": "placed-0074",
+      "assetId": "material-0015",
+      "x": 14.403,
+      "z": 6.551,
+      "size": 0.3,
+      "rotation": 0,
+      "locked": false,
+      "y": 0.743,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0068"
+    },
+    {
+      "id": "placed-0075",
+      "assetId": "material-0057",
+      "x": 13.11,
+      "z": 9,
+      "size": 0.2,
+      "rotation": 270,
+      "y": 1,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0076",
+      "assetId": "material-0045",
+      "x": 19.532,
+      "z": 9.867,
+      "size": 1,
+      "rotation": 90,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0077",
+      "assetId": "material-0052",
+      "x": 17.757,
+      "z": 7.26,
+      "size": 0.5,
+      "rotation": 0,
+      "locked": true,
+      "y": 0,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0078",
+      "assetId": "material-0046",
+      "x": 17.949,
+      "z": 6.523,
+      "size": 0.43,
+      "rotation": 0,
+      "locked": true,
+      "y": 0.4,
+      "pitch": 0,
+      "roll": 0
+    },
+    {
+      "id": "placed-0079",
+      "assetId": "material-0039",
+      "x": 15.294,
+      "z": 6.797,
+      "size": 0.5,
+      "rotation": 180,
+      "locked": true,
+      "y": 0.745,
+      "pitch": 0,
+      "roll": 0,
+      "supportId": "placed-0068"
+    }
+  ]
+}

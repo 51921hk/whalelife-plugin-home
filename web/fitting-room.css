@@ -1,0 +1,57 @@
+/*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+.fr.hm-modal{width:min(980px,95vw);padding:25px 31px 20px;overscroll-behavior:contain}
+.fr [hidden]{display:none!important}
+.fr :is(h2,strong,small,.fr-file span){overflow-wrap:anywhere}
+.fr .hm-top,.fr-toolbar,.fr-controls,.fr-switch,.fr-views,.fr-options,.fr-file{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fr .hm-top,.fr-toolbar,.fr-file{justify-content:space-between}
+.fr .hm-top{padding-bottom:18px}
+.fr-roles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fr .fr-roles button{display:grid;text-align:left;justify-content:start;padding:12px 20px;white-space:normal;border-radius:15px}
+.fr .fr-roles strong{font-size:18px}
+.fr [aria-pressed=true],.fr [aria-pressed=true]:hover{background:#e5f0e6!important;border-color:#82a395!important;color:#204938}
+.fr-toolbar{padding:19px 0 14px}
+.fr-items{max-height:50dvh;min-height:174px;overflow:auto;border-block:1px solid var(--edge)}
+.fr-empty{display:grid;text-align:center;justify-items:center;gap:3px;padding:45px 10px}
+.fr-empty svg{color:#829f8a;width:42px;height:42px;margin-bottom:6px}
+.fr-item{display:flex;align-items:center;gap:14px;padding:16px 0;flex-wrap:wrap}
+.fr-item+.fr-item{border-top:1px solid var(--edge)}
+.fr-item i{display:grid;place-items:center;background:#f4f0e3;color:#8c703f;width:48px;height:48px;border-radius:12px}
+.fr-label{display:grid;flex:1;min-width:130px}
+.fr .fr-caption{font-size:13px;margin-top:14px}
+.fr .fr-status:not(:empty){padding:11px 13px;color:#215547;border-radius:10px;background:#e9f1e7;margin-top:14px}
+.fr .fr-status.fr-error{background:#faece4;color:#8c422a}
+.fr-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.09fr);gap:28px}
+.fr-left{text-align:center}
+.fr-preview{position:relative;isolation:isolate;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse 34% 3.3% at 50% 85%,#58644447,transparent),linear-gradient(145deg,#f5efdc,#e3ece0 62%,#cadbcd)}
+.fr canvas{width:100%;height:auto;aspect-ratio:67/85;display:block;max-height:min(462px,49dvh);object-fit:contain}
+.fr-placeholder{position:absolute;inset:0 0 44px;display:grid;align-content:center;justify-items:center;gap:14px;color:#657c6c;background:linear-gradient(145deg,#f7f2e3,#e7efe3)}
+.fr-placeholder svg{width:50px;height:50px}
+.fr-views{padding:3px 2px 10px;justify-content:center;gap:4px}
+.fr .fr-views button,.fr .fr-poses button{padding:5px 12px;min-height:30px;background:#fffef9ea;font-size:13px}
+.fr-poses{justify-content:center;padding:12px 0 7px}
+.fr .fr-info{font-size:13px;min-height:21px}
+.fr-form{display:flex;flex-direction:column;gap:12px}
+.fr-form>label:not(.fr-file),.fr-fit label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:6px}
+.fr input:is([type=text],[type=range]),.fr select{width:100%;min-width:0;accent-color:#376855;margin:0}
+.fr input[type=text],.fr select{font:inherit;color:#24483b;background:white;border:1px solid #d2dece;border-radius:9px;padding:7px 10px}
+.fr-file{cursor:pointer;background:#edf3ed;border:1px dashed #8baf96;border-radius:10px;position:relative;padding:10px 14px;color:#2a5a49;font-weight:600}
+.fr-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.fr-file:focus-within{outline:2px solid #395}
+.fr-file span,.fr-help p{color:#576e5f;font-size:13px;font-weight:400}
+.fr-options label{display:flex;gap:6px;align-items:center;font-size:13px}
+.fr-options input{accent-color:#376855;width:16px;height:16px;margin:0}
+.fr-fit{padding:10px 14px;background:#f6f5ed;border-radius:11px}
+.fr-fit label{grid-template-columns:50px 1fr 65px;height:28px;font-size:13px}
+.fr-fit output{text-align:right;font-variant-numeric:tabular-nums}
+.fr-help{font-size:13px}
+.fr-save{margin-top:auto;justify-content:flex-end;border-top:1px solid var(--edge);padding-top:12px}
+@media (max-width:760px){
+ .fr.hm-modal{padding:18px 16px}
+ .fr-editor{grid-template-columns:1fr;gap:12px}
+ .fr canvas{max-height:44dvh}
+ .fr .fr-roles button{padding:10px}
+ .fr button{padding-inline:10px}
+ .fr .fr-views button{padding-inline:8px}
+ .fr .hm-top h2{font-size:23px}
+}
+

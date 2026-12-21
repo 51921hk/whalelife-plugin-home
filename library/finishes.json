@@ -1,0 +1,89 @@
+{
+  "version": 3,
+  "windows": [
+    {
+      "id": "living-south-0",
+      "zone": "living-south",
+      "a": 1.645,
+      "b": 4.505,
+      "sill": 0.54,
+      "top": 2.3
+    },
+    {
+      "id": "living-west-0",
+      "zone": "kitchen-west",
+      "a": 2.08,
+      "b": 5.63,
+      "sill": 0.8,
+      "top": 2.3
+    },
+    {
+      "id": "kitchen-north-0",
+      "zone": "kitchen-north",
+      "a": 1.82,
+      "b": 4.18,
+      "sill": 0.77,
+      "top": 2.3
+    },
+    {
+      "id": "main-north-0",
+      "zone": "main-north",
+      "a": 15.0925,
+      "b": 18.0425,
+      "sill": 0.77,
+      "top": 2.3
+    },
+    {
+      "id": "main-east-0",
+      "zone": "main-east",
+      "a": 1.955,
+      "b": 3.535,
+      "sill": 0.77,
+      "top": 2.3
+    },
+    {
+      "id": "guest-south-0",
+      "zone": "guest-south",
+      "a": 17.26,
+      "b": 19.7,
+      "sill": 1,
+      "top": 2.65
+    },
+    {
+      "id": "guest-east-0",
+      "zone": "guest-east",
+      "a": 10.15,
+      "b": 12.26,
+      "sill": 1,
+      "top": 2.65
+    },
+    {
+      "id": "bath-north-0",
+      "zone": "bath-north",
+      "a": 8.815,
+      "b": 9.965,
+      "sill": 1.47,
+      "top": 2.34
+    }
+  ],
+  "floors": {
+    "living": "marble",
+    "dining": "marble",
+    "foyer": "marble",
+    "kitchen": "marble",
+    "main": "oak",
+    "guest": "marble",
+    "bath": "tile",
+    "utility": "tile"
+  },
+  "wallFinishes": {
+    "living": "clay",
+    "dining": "ivory",
+    "foyer": "ivory",
+    "kitchen": "clay",
+    "main": "clay",
+    "guest": "ivory",
+    "bath": "sage",
+    "utility": "sage"
+  }
+}
