@@ -16,10 +16,21 @@ const looks=[
  [22.5,-9,9,-13, .21,.43,.08,.30,.09,1,'#a9c7ff','#9bb5e9','#36465e','#35445e','#1d2536'],
  [24,-9,9,-13, .21,.43,.08,.30,.09,1,'#a9c7ff','#9bb5e9','#36465e','#35445e','#1d2536']
 ].map(([hour,...v])=>({hour,values:[...v.slice(0,9),...v.slice(9).flatMap(s=>new T.Color(s).toArray())]}));
-export function lightingAt(hour,switchMode){
+export function lightingAt(hour,switchMode,weather='sun'){
  const i=looks.findIndex(k=>k.hour>hour),a=looks[Math.max(0,i-1)],b=looks[i]||looks.at(-1);
  const t=T.MathUtils.smoothstep(hour,a.hour,b.hour),v=a.values.map((x,j)=>lerp(x,b.values[j],t));
  if(switchMode!=='auto')v[8]=switchMode==='on'?1:0;
+ const style=({cloud:[.48,1.05,'#ccd4d5','#94a7b1'],rain:[.32,.92,'#94b6d0','#52718b'],snow:[.66,1.18,'#e0f3ff','#a7c1d6']})[weather];
+ if(style){
+  const [gain,ambient,sky,edge]=style;
+  v[3]*=gain;v[4]*=ambient;v[6]*=.86;
+  const blend=(offset,color,n)=>{
+   const c=new T.Color(color).toArray();
+   for(let j=0;j<3;j++)v[offset+j]=lerp(v[offset+j],c[j],n);
+  };
+  blend(9,sky,.57);blend(12,sky,.20);blend(15,edge,.29);
+  blend(18,sky,.065+.6*v[7]);blend(21,edge,.075+.65*v[7]);
+ }
  return v;
 }
 // A single background layer sits behind the alpha WebGL canvas, never on the floor.
@@ -49,23 +60,26 @@ function skyBackdrop(stage){
   const next=reduced.matches?'none':'translate('+Math.round(24*Math.sin(az))+'px,'+Math.round(11*Math.cos(az))+'px)';
   if(next!==offset){layer.style.transform=next;offset=next}
  }
- return {stars,paint(colors,day,az){
+ return {stars,paint(colors,day,az,starsAmount){
   const hex=i=>'#'+tint.fromArray(colors,i).getHexString();
   stage.style.backgroundImage='radial-gradient(ellipse 76% 78% at 50% 47%, '+hex(18)+' 10%, '+hex(21)+' 100%)';
+  stage.closest?.('.viewer')?.style.setProperty('--studio-sky',stage.style.backgroundImage);
   stage.classList.toggle('low-sky',day<.45);
-  opacity=1-T.MathUtils.smoothstep(day,.09,.30);
+  opacity=starsAmount*(1-T.MathUtils.smoothstep(day,.09,.30));
   stars(az);
   if(layer)layer.style.opacity=String(opacity);
  }};
 }
 export function daylightRig({stage,courtyard,renderer,sun,sky,soft,fill,glass,ground,palette,tiles,furnishings,cache,x,z}){
  let from=null,to=null,current=null,start=0,pending=false,lastShadow=-Infinity,mode='real',switchMode='auto',lastKey='',lastPaint=-Infinity;
+ let weather='sun';
  const backdrop=skyBackdrop(stage);
- function select(nextMode=mode,nextSwitch=switchMode,initial=false){
+ function select(nextMode=mode,nextSwitch=switchMode,initial=false,skyType=weather){
+  weather=skyType;
   mode=nextMode;switchMode=nextSwitch;
-  const h=homeHour(mode),key=[mode,Math.floor(h*60),switchMode].join('/');
+  const h=homeHour(mode),key=[mode,Math.floor(h*60),switchMode,weather].join('/');
   if(key===lastKey)return;lastKey=key;
-  to=lightingAt(h,switchMode);from=current?.slice()||to.slice();start=performance.now();pending=true;
+  to=lightingAt(h,switchMode,weather);to.push(weather==='sun'?1:0);from=current?.slice()||to.slice();start=performance.now();pending=true;
   if(initial||!current)start-=1000;
  }
  function apply(time,az=0){
@@ -79,7 +93,7 @@ export function daylightRig({stage,courtyard,renderer,sun,sky,soft,fill,glass,gr
   sky.intensity=ambient;sky.color.fromArray(current,12);soft.intensity=rim;
   fill.intensity=bounce;
   glass.color.fromArray(current,15);glass.opacity=.19+.32*(1-day);
-  backdrop.paint(current,day,az);
+  backdrop.paint(current,day,az,current[24]);
   courtyard.daylight(day);
   ground.material.opacity=.025+.085*day;
   renderer.toneMappingExposure=.94+.06*day;

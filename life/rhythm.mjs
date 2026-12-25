@@ -37,7 +37,10 @@ export function store(dir){
      save(JSON.parse(Buffer.concat(parts).toString('utf8')));
     }else if(req.method!=='GET')return send(405,{error:'不支持的请求'});
     send(200,{doc,labels:residentLabels,guest:guest()});
-   }catch(e){send(e.status||400,{error:e.code?'暂时无法保存日程设置。':e.message})}
+   }catch(e){
+    if(e.status===409)return send(req.headers['x-home-conflict']==='snapshot'?200:409,
+     {conflict:true,error:e.message,doc,labels:residentLabels,guest:guest()});
+    send(e.status||400,{error:e.code?'暂时无法保存日程设置。':e.message})}
   };
   ctx.web.api(url,handle);ctx.web.page(url,handle);
  }

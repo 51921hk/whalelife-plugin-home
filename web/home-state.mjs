@@ -1,11 +1,11 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {rooms} from './house.mjs';
 import {roomAt} from './resident-path.mjs';
-import {names} from './routine-items.mjs';
+import {names,sofaMode} from './routine-items.mjs';
 import {physical} from './roommates.mjs';
 import {seconds} from './routine-config.mjs';
 import {circuitFor,zones} from './home-circuits.mjs';
-import {awake,everyActive} from './home-runtime.mjs';
+import {awake,everyActive,consumeTransfer} from './home-runtime.mjs';
 
 export const manualQuietSeconds=12;
 // Dates cross the scene boundary in milliseconds. Never renew an existing
@@ -15,7 +15,7 @@ export function manualDeadline(until,now){
  return Number.isFinite(until)&&until>0?Math.min(limit,Math.round(until)):limit;
 }
 export const duration=a=>a.duration??seconds(a);
-const verbs={phoneRead:'用手机看小说',phoneBili:'用手机浏览B站',phoneChat:'查看群消息',sofa:'坐着休息',meal:'用餐',desk:'使用电脑',
+const verbs={phoneRead:'用手机看小说',phoneBili:'用手机浏览B站',phoneChat:'查看群消息',sofa:'坐着休息',seat:'坐着休息',meal:'用餐',desk:'使用电脑',
  cook:'做料理',wash:'洗漱',groom:'镜前整理头发',bathroom:'使用卫生间',entryMirror:'整理仪容',shoes:'换鞋',wardrobe:'整理衣物',bath:'洗澡',
  tidy:'收拾房间',window:'看窗外',terrace:'坐在长凳上休息',bed:'躺着休息',nap:'午睡',sleep:'睡觉',tv:'看电视',walk:'走路',stroll:'在屋里散步',garden:'在庭院散步',
  idle:'休息',away:'不在家',rising:'起身',sitting:'坐下',lying:'躺下',blocked:'等通道让开',pause:'等你安排',doorstep:'经过门口',tvPick:'选片'};
@@ -32,6 +32,7 @@ const top=(o,fields)=>Object.fromEntries(fields.split(' ').filter(k=>['boolean',
 // failed download must not masquerade as a wardrobe change in the observer.
 const garmentKey=/^(?:body|\d{1,2}|[a-f\d-]{36}@\d{1,12})\/(?:-1|\d{1,2}|[a-f\d-]{36}@\d{1,12})$/i;
 export function movementLabel(p){
+ if(p.leaving)return '主住户 · 正在起身';
  const walking=p.motion==='walk',label=p.label||'',place=p.place||'';
  const first=walking?(p.kind==='stroll'?'正在散步':place?'正在前往'+place:'正在走路'):place;
  const repeated=label===first||label===place||walking&&label==='前往'+place;
@@ -42,7 +43,7 @@ export function locationName(p,room,kind){
  if(p.blocked||['stroll','garden','blocked','pause','yield'].includes(p.kind))return '';
  const obj=p.support||p.worktop;
  const raw=clean(obj?.name||(!obj?p.place:''),44);
- const fallback=kind==='cook'?'厨房操作台':({desk:'电脑桌',sofa:'沙发',meal:'餐椅',bed:'床',sleep:'床',terrace:'长凳'})[kind]||'';
+ const fallback=kind==='cook'?'厨房操作台':({desk:'电脑桌',sofa:'沙发',seat:'座椅',meal:'餐椅',bed:'床',sleep:'床',terrace:'长凳'})[kind]||'';
  if(!raw||/^(?:(?:mesh|object|model|node|asset|素材|编号|模型)[\s_#.-]*)?[#_\d. -]+$/i.test(raw))return fallback;
  if(roomNames.has(raw)||raw===room)return '';
  if(!obj&&p.room&&rooms.some(r=>r.id===p.room&&r.name!==room))return '';
@@ -50,7 +51,7 @@ export function locationName(p,room,kind){
 }
 export function capture(p){
  if(!p||![p.x,p.z].every(Number.isFinite)||Math.abs(p.x)>32||Math.abs(p.z)>32)return null;
- const q=top(p,'x z yaw kind entryAction room motion pose place label transfer leaving age habit habitKind blocked sleeping handset watchTV activityToken sharedSeat mirror greeting spent');
+ const q=top(p,'x z yaw kind entryAction room motion pose place label transfer leaving age habit habitKind blocked yielding sleeping handset watchTV activityToken sharedSeat mirror greeting spent waitMeal sofaMode');
  for(const key of ['stand','lookAt','worktop','keyboard','lane','support','head','foot']){
   if(p[key]&&typeof p[key]==='object')q[key]=top(p[key],'id name x y z w h d yaw angle rotation dx dz top front depth width height assetId');
  }
@@ -60,6 +61,11 @@ export function capture(p){
  return q;
 }
 const round=n=>Math.round(n*1000)/1000;
+export function planPoint(p){
+ if(!p||p.motion==='away')return null;
+ const v=physical(p);
+ return Number.isFinite(v.x)&&Number.isFinite(v.z)?{x:round(v.x),z:round(v.z)}:null;
+}
 export function describe(residentId,p,channel,lights,media,screen,previous,now,doing){
  const away=!p||p.motion==='away',point=away?null:physical(p);
  const roomId=away?'away':roomAt(point.x,point.z)||(point.x<0||point.z<0||point.z>12.54||point.x>19.98?'garden':'passage');
@@ -69,7 +75,7 @@ export function describe(residentId,p,channel,lights,media,screen,previous,now,d
  const at=!away&&!moving&&!transferring&&!p.leaving&&!p.blocked;
  const observedTV=at&&p.watchTV&&p.motion==='sit'&&media.state==='playing';
  let kind=away?'away':p.leaving?'rising':moving?(['garden','stroll'].includes(p.kind)?p.kind:'walk'):
-  transferring?(p.motion==='sit'?'sitting':'lying'):p.blocked?'blocked':observedTV?'tv':
+  transferring?(p.motion==='sit'?'sitting':'lying'):p.blocked||p.yielding?'blocked':observedTV?'tv':
   p.handset|| (p.sleeping&&p.motion==='lie'?'sleep':p.kind);
  if((kind==='tv'||kind==='tvPick')&&!observedTV)kind=p.motion==='sit'?'sofa':'idle';
  // A scheduled destination does not describe a resident still walking to it.
@@ -83,6 +89,12 @@ export function describe(residentId,p,channel,lights,media,screen,previous,now,d
  if(at&&p.kind==='doorstep')kind='doorstep';
  const furniture=at?locationName(p,room,kind):'';
  const place=away?'屋外':moving?'途中':furniture||room;
+ // The route target is only an intention. Neither the room nor the furniture
+ // underfoot may be inferred from it. Drop it during a yield or a brake.
+ const target=moving&&!p.blocked&&!p.yielding&&!['pause','blocked','yield'].includes(p.kind)?clean(p.place,44):'';
+ const targetRoom=rooms.find(r=>r.id===p?.room)?.name;
+ const prefix=targetRoom&&targetRoom!==room&&!target.startsWith(targetRoom)?targetRoom+' · ':'';
+ const destination=target&&!/^(?:[\d_. -]+|途中|屋内|等你安排)$/.test(target)?prefix+target:'';
  let content='';
  if(observedTV)content=[media.title,media.episode].filter(Boolean).join(' ');
  else if(at&&p.handset&&p.handset!=='phoneChat')content=clean(screen,80);
@@ -92,10 +104,11 @@ export function describe(residentId,p,channel,lights,media,screen,previous,now,d
   (at&&({sofa:'sofa',desk:'desk',window:'window',terrace:'terrace',nap:'bed',meal:'meal',cook:'cook'})[doing.kind]===p.kind||
    moving&&['stroll','garden'].includes(doing.kind)&&kind===doing.kind);
  if(at&&doing?.kind==='nap'&&p.kind==='bed'&&p.activityToken===doing.token)kind='nap';
- const action=custom?clean(doing.title,40):verbs[kind];
+ const mode=kind==='sofa'?sofaMode(p):null,waitMeal=kind==='meal'&&!!p.waitMeal;
+ const action=custom?clean(doing.title,40):waitMeal?'等开饭':mode==='read'?'坐着看书':verbs[kind];
  if(custom)content=clean(doing.thought,96);
  const location=!furniture||furniture===room?room:furniture.startsWith(room)?furniture:room+'的'+furniture;
- const description=away?action:'在'+location+(custom?'，正在'+action:kind==='stroll'||kind==='garden'?'散步':action);
+ const description=away?action:kind==='terrace'&&!custom?'在庭院的露台长凳上休息':'在'+location+(custom?'，正在'+action:kind==='stroll'||kind==='garden'?'散步':action);
  const zone=circuitFor(roomId),wear=p?.wear||{};
  const continuing=previous&&previous.kind===kind&&previous.action===action&&(moving||previous.roomId===roomId&&previous.place===place)&&
    (kind!=='tv'||previous.content===content);
@@ -108,7 +121,7 @@ export function describe(residentId,p,channel,lights,media,screen,previous,now,d
  const startedAt=timed|| (continuing?previous.startedAt:now);
  // The page is deterministic even when the canvas has not been created yet.
  if(at&&kind==='phoneRead'&&p.activityToken)content=novelTitle(p.activityToken,readingAge(startedAt,now));
- return {residentId,channel,roomId,room,place,position:point?{x:round(point.x),z:round(point.z)}:null,
+ return {residentId,channel,roomId,room,place,...(mode?{sofaMode:mode}:{}),...(waitMeal?{waitMeal:true}:{}),position:planPoint(p),...(destination?{destination}:{}),
   furnitureId:at?clean(p.support?.id||p.worktop?.id):'',motion:p?.motion||'away',kind,action,description,content,
   startedAt,endsAt:p?.activityToken&&p.activityToken===doing?.token?doing.endsAt||null:null,elapsedSeconds:Math.max(0,Math.floor((now-startedAt)/1000)),previous:ended,others:[],
   appearance:p?.appearance==='avatar'?'avatar':'wardrobe',
@@ -148,8 +161,27 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   }
   return q;
  };
+ let light='',notice=0,reportLive=false;
+ document.addEventListener('home:dialogue',e=>{
+  reportLive=e.detail===true;
+  if(reportLive)void publish();
+ });
+ function apply(data){
+  if(reportLive&&data?.live)document.dispatchEvent(new CustomEvent('home:live',{detail:{states:data.live,revision:data.webRevision}}));
+  if(data?.light&&data.light.id!==light){lights.applyCommand(data.light);light=data.light.id}
+  if(data?.climate)document.dispatchEvent(new CustomEvent('home:environment',{detail:{climate:data.climate,meeting:data.meeting}}));
+  if(data?.tickets)for(const [i,actor] of [main,guest].entries())actor.remote?.(data.tickets[i]);
+  if(data?.bubble&&notice!==data.bubble.at){
+   notice=data.bubble.at;document.dispatchEvent(new CustomEvent('home:incident',{detail:data.bubble}));
+  }
+ }
  const id=crypto.randomUUID(),url='./residents';
+ function standby(){
+  closed=true;owner=0;waiting=sending=false;epoch++;
+  window.dispatchEvent(new Event('home:server-park'));
+ }
  let ready=false,owner=0,seq=0,epoch=0,waiting=false,sending=false,closed=true;
+ let inTransit=false,idleTicks=0;
  const visible=()=>awake()&&!document.hidden;
  const send=async data=>{
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
@@ -160,13 +192,16 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   if(!owner||closed||!ready||!exit&&(!visible()||sending||waiting))return;
   const a=main.sample(),b=guest.sample(),session=epoch;
   if(!a&&!exit)return;
+  inTransit=[a,b].some(p=>p&&(p.motion==='walk'||p.leaving||p.support&&p.transfer<1));
   if(exit)closed=true;
   sending=true;
   try{
    const info=main.info(),g=guest.state(),m=tv.describe(),goal=main.destination();
    const arrived=!!a&&goal?.kind===a.kind&&goal.label===a.label&&(!a.habit||!!a.habitKind);
    const guestArrived=!!g.trip&&g.trip.elapsed>=g.trip.length;
-   const res=await send({op:exit?'leave':'sample',primary:observe(a,false),companion:g.visible&&!guest.modelError?observe(b,true):null,
+   const res=await send({op:exit?'leave':'sample',...(reportLive&&!exit?{live:true}:{}),primary:observe(a,false),companion:g.visible&&!guest.modelError?observe(b,true):null,
+    light,tickets:[main.ticket?.(),guest.ticket?.()],editing:info.editing||g.editing,
+    guards:[['watch','wear'].includes(info.intent?.type),!!(g.busy||g.order?.visit||g.order?.kind==='wear'||guest.watchingTV?.())],
     arrived,guestArrived,token:info.intent?.action?.token||(!info.intent&&main.agenda()?.active?.token),guestToken:g.order?.token,
     hold:info.editing||!!info.intent&&info.intent.type!=='auto',guestHold:!!g.manual||g.editing,
     holdUntil:!info.editing&&info.intent?.type!=='watch'?info.until*1000:undefined,
@@ -174,10 +209,10 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
     media:television({...m,state:main.media().state==='playing'?m.state:main.media().state}),
     page:screenTitle(a),guestPage:screenTitle(b),
     ...lights.observation(),revision:main.revision(),autonomous:info.autonomous});
+   if(!exit&&epoch===session&&!closed){if(res?.expired||res?.standby)return standby();apply(res)}
    if(!exit&&res?.readers&&epoch===session&&!closed){
     setReadingClock(0,res.readers[0]);setReadingClock(1,res.readers[1]);
    }
-   if(!exit&&res?.expired&&visible()&&epoch===session){owner=0;void resume()}
   }catch{}finally{if(epoch===session)sending=false}
  }
  async function resume(){
@@ -185,12 +220,14 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   waiting=true;closed=false;sending=false;
   const ticket=++epoch;
   try{
-   const state=await send({op:'enter',stamp:Date.now()});
+   const state=await send({op:'enter',stamp:Date.now(),takeover:consumeTransfer()});
+   if(ticket===epoch&&(state?.standby||state?.expired))return standby();
    if(!state?.owner||ticket!==epoch||!visible())return;
    owner=state.owner;
    setReadingClock(0,state.main?.active);setReadingClock(1,state.guest?.active);
    if(state.main)main.rejoin(state.main,state.revision);
    if(state.guest)guest.rejoin(state.guest,state.revision);
+   apply(state);
    redraw();
   }catch{}finally{if(ticket===epoch){waiting=false;if(ready)void publish()}}
  }
@@ -208,7 +245,14 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
  document.addEventListener('home:wear-visible',changed);
  document.addEventListener('home:tv-playback',changed);
  document.addEventListener('home:manual-control',changed);
- everyActive(()=>{if(ready&&visible()&&!waiting){if(!owner)void resume();else void publish()}},900);
+ document.addEventListener('home:pose-control',changed);
+ // Higher cadence only during movement. Do not send per-frame updates.
+ everyActive(()=>{
+  if(!ready||!visible()||waiting||closed)return;
+  if(!inTransit&&++idleTicks<3)return;
+  idleTicks=0;
+  if(!owner)void resume();else void publish();
+ },300);
  return {start:async()=>{ready=true;await resume()}};
 }
 export const novel=[

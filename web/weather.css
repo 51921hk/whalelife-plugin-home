@@ -1,0 +1,26 @@
+/*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+.studio-shell .viewport,#stage{overflow:clip}
+#wx{padding:11px 12px;border-radius:18px;border:1px solid #fff9;background:linear-gradient(150deg,#ffffff9c,#e7f3f061);box-shadow:0 3px 12px #2d594907}
+#wx .wx-title,#wx label,.rh-pair,.rh-pair label{display:flex;align-items:center;gap:6px}
+#wx .wx-title{justify-content:space-between;font-size:13px}
+#wx label,.rh-pair label{cursor:pointer;line-height:1.4;font-size:13px;color:#314e49}
+#wx input,.rh-pair input{accent-color:#08736c;width:15px;height:15px;margin:0}
+#wx-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0 5px}
+#wx-picker button{border-radius:13px;padding:8px 2px;display:grid;gap:4px;place-items:center;font-size:12px;background:#fff8;box-shadow:0 1px 1px #1f695f09;transition:transform .2s ease,background .2s ease;color:#3c625d;border:1px solid #fff9}
+#wx-picker button[aria-pressed="true"]{background:linear-gradient(145deg,#287f76,#115850);color:#fff;border-color:#15685e;box-shadow:inset 0 1px 0 #ffffff40,0 3px 8px #16433a30}
+#wx-picker button:hover{transform:translateY(-2px)}
+#wx-picker button:active{transform:scale(.95)}
+#wx-picker svg{width:22px;height:22px}
+#wx-picker [data-sky=sun] svg{color:#bb721c}
+#wx-picker [data-sky=sun][aria-pressed=true] svg{color:#ffe697}
+#wx-status{display:block;font-size:12px;color:#4e6965;line-height:1.7}
+.wx-items{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:8px;border-top:1px solid #3466581c;padding-top:9px}
+.rh-pair{flex-wrap:wrap;padding:9px 0 0;gap:6px 15px;justify-content:space-between}
+.rh-pair label[hidden],.wx-speech[hidden]{display:none}
+#rh-company{padding:5px 12px;border-radius:12px;max-width:130px}
+#rh-social-help{color:#45655e;font-size:12px;line-height:1.5}
+.wx-speech{position:absolute;left:0;top:0;pointer-events:none;z-index:5;width:max-content;max-width:min(44%,182px);background:linear-gradient(135deg,#fffef7fa,#edf6f2f5);box-shadow:0 6px 21px #26272725,0 1px 1px #624a3824;border:1px solid #fff;border-radius:17px;padding:9px 14px;font-size:14px;line-height:1.45;font-weight:500;color:#173e38;text-align:left;overflow-wrap:anywhere;animation:wx-in .26s ease-out}
+.wx-speech b{display:block;font-size:12px;color:#25766a;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-bottom:2px}
+.wx-speech::after{content:'';position:absolute;width:12px;height:12px;bottom:-5px;left:clamp(16px,calc(50% + var(--pin,0px)),100% - 16px);background:#eff7f2;transform:translateX(-50%) rotate(45deg);border-radius:1px 0 4px 0}
+@keyframes wx-in{0%{opacity:0;margin-top:7px}100%{opacity:1;margin-top:0}}
+@media(prefers-reduced-motion:reduce){.wx-speech{animation:none}#wx-picker button{transition:none;transform:none!important}}

@@ -8,13 +8,15 @@ export function householdPanel(house,primary,locate){
  const status=p=>!present(p)?'不在家':p.motion==='walk'?'正在前往'+(p.place||'目的地'):p.label||p.place||'在家';
  let events='';
  function update(){
+  const {cfg,plan,order,error,editing,busy,visible}=house.state();
+  const name=id=>cfg?.models?.find(m=>m.id===id)?.name||'大肥鱼';
+  const setName=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
+  setName('primary-name',name(cfg?.avatar));
+  setName('guest-name',cfg?.path?name(cfg.path):'同住者');
   if(!dialog.open)return;
-  const {cfg,plan,order,error,editing,busy,visible}=house.state(),p=house.sample(),s=primary.preview();
+  const p=house.sample(),s=primary.preview();
   const home=cfg?.mode==='home',away=!visible,travel=!home&&['arriving','leaving'].includes(cfg?.visit);
   $('residents-count').textContent=([...house.members.values()].filter(m=>present(m.sample())).length)+' 人在家';
-  const name=id=>cfg?.models?.find(m=>m.id===id)?.name||'大肥鱼';
-  $('primary-name').textContent=name(cfg?.avatar);
-  $('guest-name').textContent=cfg?.path?name(cfg.path):'同住者';
   $('duo-main').textContent=status(s);
   $('guest-state').textContent=order?.title||status(p);
   $('guest-room').textContent=home?'客房 · 常住':travel?'玄关 · 换鞋中':away?'访客 · 未到访':'访客 · 做客中';

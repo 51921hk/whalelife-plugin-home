@@ -48,7 +48,7 @@ test('A single paired observation follows the main clock across a period change,
  const pair={role:'receiver',key:randomBytes(32).toString('hex'),persona:'paired'};
  let serve,tool;
  await applyReceiver({config:{read:async()=>pair},web:{api:(_,run)=>serve=run},tools:{registerTransient:d=>tool=d}});
- const snapshot={...sample(start),residentId:'companion'};
+ const snapshot={...sample(start),residentId:'companion',position:{x:8.763,z:6.57}};
  const packet=sign(pair.key,'request',{op:'presence',persona:'paired',clockZone:'Asia/Kathmandu',snapshot});
  const req=Object.assign(Readable.from([JSON.stringify(packet)]),{method:'POST',headers:{'content-type':'application/json'}});
  let accepted;
@@ -57,10 +57,11 @@ test('A single paired observation follows the main clock across a period change,
  const read=async(personaId='paired')=>(await tool.run({},{personaId})).content;
  const hash=sha(tool),a=await read();
  check(a,'16:59','下午');assert.equal(a.residentId,'companion');
+ assert.deepEqual(a.position,snapshot.position);assert.match(a.text,/X=8.763，Z=6.57/);
  t.mock.timers.tick(1);
  const b=await read();check(b,'17:00','傍晚');
  assert.equal(b.updatedAt,a.updatedAt);assert.equal(sha(tool),hash);
- const other=await read('other');assert.equal(other.available,false);assert.equal(other.room,undefined);
+ const other=await read('other');assert.equal(other.available,false);assert.equal(other.room,undefined);assert.equal(other.position,undefined);
  t.mock.timers.tick(20000);
  const stale=await read();assert.equal(stale.available,false);assert.equal(stale.action,undefined);check(stale,'17:00','傍晚');
 });
@@ -114,10 +115,12 @@ if(process.env.WHALELIFE_TEST_CORE)test('WhaleLife keeps the real system and too
   t.mock.timers.enable({apis:['Date'],now:at});
   for(const i of [0,1]){
    if(i)t.mock.timers.tick(200);
+   p.weather=i?'snow':'rain';
    const session=await app.sessions.create('本机时间核验');
    await app.sessions.chat(session,'现在几点，在哪，在做什么？',()=>{},undefined,'a');
   }
   assert.equal(frames.length,4);
+  assert.deepEqual(observations.map(v=>v.weatherLabel),['雨','雪']);
   check(observations[0],'16:59','下午');check(observations[1],'17:00','傍晚');
   for(const frame of frames){
    assert.equal(frame.prefix,frames[0].prefix);

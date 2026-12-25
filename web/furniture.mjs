@@ -1,7 +1,10 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {shelf} from './studio-shelf.mjs';
 import {initialRoom} from './display-model.mjs';
 import {awake} from './home-runtime.mjs';
 import {weightHint,triangleCount,highFaceCount} from './model-weight.mjs';
+import {playerTable} from './player-seat.mjs';
+import {seatType} from './resident-activity.mjs';
 import {closets} from './wardrobe.mjs';
 import {roomAt,furnishingsForResident} from './resident-path.mjs';
 import {canAttach,obstruction,sweepFraction} from './collision.mjs';
@@ -20,8 +23,8 @@ const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toStrin
 const options=(select,rows,selected)=>{select.replaceChildren(...rows.map(row=>new Option(row.name,row.id)));select.value=selected};
 const clampSize=(n,asset,angle=0,pitch=0,roll=0)=>Math.round(Math.min(maxItemSize(asset,angle,pitch,roll),Math.max(.1,n))*100)/100;
 
-export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=>{},onInteraction=()=>{}){
- let layout=initialLayout(),ready=false,busy=false,reading=0,category='general',assetId='',selected='',draft=null,drag=null,pending=false,refreshNotice='';
+export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=>{},onInteraction=()=>{},actions={}){
+ let layout=initialLayout(),ready=false,busy=false,reading=0,category='',assetId='',selected='',draft=null,drag=null,pending=false,refreshNotice='';
  let editing=false;
  let popupId="",press=null;
  const tv=television(tvView);
@@ -30,7 +33,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  const focusRoom=()=>viewport.focus({preventScroll:true});
  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('whalelife-home-furniture-v1'):null;
  const library=()=>$('furniture-panel'), current=()=>layout.items.find(i=>i.id===selected);
- const model=()=>({assets:layout.assets,items:layout.items.map(i=>i.id===nudge?.id?nudge:i.id===draft?.id?draft:i),selected});
+ const model=()=>({revision:layout.revision,assets:layout.assets,items:layout.items.map(i=>i.id===nudge?.id?nudge:i.id===draft?.id?draft:i),selected});
  const paint=()=>onPaint(model());
  function notice(text,error=false){
   $('furniture-status').textContent=text;
@@ -43,7 +46,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  }
  $('furniture-toggle').onclick=()=>{open(true);void refresh()};
  $('furniture-close').onclick=()=>open(false);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!library().hidden){e.preventDefault();open(false)}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!library().hidden&&!e.defaultPrevented&&!e.target.closest?.('dialog:modal')){e.preventDefault();open(false)}});
  function combineOptions(prefix,item){
   const select=$(prefix+'-target'),previous=select.value;
   const rows=layout.items.filter(other=>item&&canAttach(layout,item,other.id)).map(other=>({id:other.id,name:(layout.items.indexOf(other)+1)+' · '+layout.assets.find(a=>a.id===other.assetId).name}));
@@ -55,7 +58,8 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  function showWeight(id,asset){
   const text=weightHint(asset?.model),el=$(id);
   el.hidden=!text;
-  if(el.textContent!==text)el.textContent=text;
+  const label=id==='library-weight'&&text?asset.name+' · '+text:text;
+  if(el.textContent!==label)el.textContent=label;
  }
  document.addEventListener('home:model-weight',()=>{
   showWeight('library-weight',layout.assets.find(a=>a.id===assetId));
@@ -63,7 +67,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  });
  function fields(){
   const i=nudge||draft||current();$('item-tools').hidden=!i;
-  $('placed-gallery').hidden=!!i;$('to-library').hidden=!!i;
+  $('placed-finder').hidden=!!i;$('placed-gallery').hidden=!!i;$('to-library').hidden=!!i;
   $('quick-turn').hidden=!i||popupId!==i.id||picking;
   for(const button of document.querySelectorAll('[data-turn]'))button.disabled=!i||busy||!ready||!!i.locked;
   for(const el of $('item-tools').querySelectorAll('input,#remove-item,#move-on-plan,#move-to-surface'))el.disabled=!i||busy||!ready||!!i.locked;
@@ -74,9 +78,18 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
   const asset=layout.assets.find(a=>a.id===i.assetId),max=maxItemSize(asset,angle,i.pitch,i.roll);
   showWeight('placed-weight',asset);
   $('quick-name').textContent=asset.name;
+  const seat=$('seat-actions');
+  const table=playerTable(asset.name);
+  seat.hidden=editing||!table&&!seatType(asset.name)||isTelevision(i,asset);
+  seat.dataset.table=table?'yes':'no';
+  if(seat.dataset.item!==i.id){seat.dataset.item=i.id;$('seat-feedback').textContent=''}
+  if(!seat.hidden)refreshSeat();
   const cabinet=$('quick-cabinet');
-  const idx=/衣柜|鞋.*柜|换鞋凳|衣橱|衣帽柜/.test(asset.name)?closets(furnishingsForResident(layout)).findIndex(o=>o?.id===i.id):-1;
-  cabinet.hidden=idx<0;cabinet.dataset.cabinet=i.id;cabinet.textContent=idx===2?'打开鞋柜':'打开衣柜';
+  const isCabinet=/衣柜|鞋.*柜|换鞋凳|衣橱|衣帽柜/.test(asset.name);
+  const idx=isCabinet?closets(furnishingsForResident(layout)).findIndex(o=>o?.id===i.id):-1;
+  const guestCabinet=idx<0&&/衣柜|衣橱/.test(asset.name)&&roomAt(i.x,i.z)==='guest';
+  cabinet.dataset.guest=guestCabinet?'1':'0';
+  cabinet.hidden=idx<0&&!guestCabinet;cabinet.dataset.cabinet=i.id;cabinet.textContent=guestCabinet?'打开同住者衣柜':idx===2?'打开鞋柜':'打开衣柜';
   $('drawer-cabinet').hidden=cabinet.hidden;$('drawer-cabinet').textContent=cabinet.textContent;
   $('item-title').textContent=asset.name;
   $('item-summary').textContent='宽 '+Number(i.size.toFixed(2))+' 米 · '+angle+'°'+(i.locked?' · 已锁定':'');
@@ -94,47 +107,36 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
   $('item-x').value=Number(i.x.toFixed(2));$('item-z').value=Number(i.z.toFixed(2));
   $('item-rotation').value=angle;$('quick-angle').textContent=angle+'°';
  }
- let galleryRevision;
- function gallery(){
-  if(!ready||galleryRevision===layout.revision)return;
-  galleryRevision=layout.revision;
-  const host=$('placed-gallery');host.replaceChildren();
-  for(const room of [...rooms,{id:undefined,name:'房间交界处'}]){
-   const items=layout.items.filter(i=>roomAt(i.x,i.z)===room.id);
-   if(!items.length)continue;
-   const title=document.createElement('h3');title.textContent=room.name+' · '+items.length;host.append(title);
-   for(const item of items){
-    const asset=layout.assets.find(a=>a.id===item.assetId);
-    const b=document.createElement('button'),img=document.createElement('img');
-    img.loading='lazy';img.alt='';img.src=imageUrl(asset.views.front);
-    b.append(img,asset.name);b.onclick=()=>{
-     $('placed-list').value=item.id;$('placed-list').dispatchEvent(new Event('change'));$('furniture-body').scrollTop=0;
-    };
-    host.append(b);
-   }
-  }
+ let returnTo=0;
+ const catalog=shelf(id=>{
+  returnTo=$('furniture-body').scrollTop;
+  $('placed-list').value=id;$('placed-list').dispatchEvent(new Event('change'));$('furniture-body').scrollTop=0;
+ },id=>{assetId=id;draw()},draw);
+ for(const name of ['import-tools','category-tools','asset-extras']){
+  const el=$(name);
+  el.addEventListener('toggle',()=>{
+   if(el.open)for(const id of ['import-tools','category-tools','asset-extras'])if(id!==name)$(id).open=false;
+  });
  }
- $('back-items').onclick=()=>{if(busy||picking)return;selected='';dismiss();fields();$('placed-list').value='';paint()};
+ $('back-items').onclick=()=>{if(busy||picking)return;selected='';dismiss();fields();$('placed-list').value='';$('furniture-body').scrollTop=returnTo;paint()};
  function draw(){
-  gallery();
-  if(!layout.categories.some(c=>c.id===category))category='general';
-  const assets=layout.assets.filter(a=>a.category===category);
-  if(!assets.some(a=>a.id===assetId))assetId=assets[0]?.id||'';
+  if(!layout.categories.some(c=>c.id===category))category='';
   if(!current())selected='';
-  options($('library-category'),layout.categories,category);options($('asset-category'),layout.categories,category);
-  const grid=$('asset-grid');grid.replaceChildren();
-  for(const asset of assets){
-   const b=document.createElement('button'),img=document.createElement('img');img.alt='';img.loading='lazy';img.src=imageUrl(asset.views.front);
-   b.append(img,asset.name);b.setAttribute('aria-pressed',asset.id===assetId);b.onclick=()=>{assetId=asset.id;draw()};grid.append(b);
-  }
-  $('asset-empty').textContent=ready&&!assets.length?'这个分类还没有家具。可以从上方导入模型或图片。':'';
-  $('placement-action').hidden=$('asset-actions').hidden=!assetId;
-  showWeight('library-weight',assets.find(a=>a.id===assetId));
-  $('chosen-asset-name').textContent=assets.find(a=>a.id===assetId)?.name||'';
+  const chosen=catalog.sync(layout,category,assetId);
+  assetId=chosen?.id||'';
+  const importGroup=$('import-category').value;
+  options($('library-category'),[{id:'',name:'全部分类'},...layout.categories],category);
+  options($('asset-category'),layout.categories,chosen?.category||'general');
+  options($('import-category'),layout.categories,layout.categories.some(c=>c.id===importGroup)?importGroup:category||'general');
+  $('asset-extras').hidden=$('placement-action').hidden=$('asset-actions').hidden=!assetId;
+  showWeight('library-weight',chosen);
+  $('chosen-asset-name').textContent=chosen?.name||'';
+  $('chosen-asset-name').title=chosen?.name||'';
   const placed=layout.items.map((i,n)=>({id:i.id,name:(n+1)+' · '+layout.assets.find(a=>a.id===i.assetId).name+(i.locked?' · 已锁定':'')}));
-  options($('placed-list'),[{id:'',name:placed.length?'选择屋内家具':'尚未摆放家具'},...placed],selected);
+  options($('placed-list'),[{id:'',name:placed.length?'按编号定位':'暂无摆设'},...placed],selected);
   for(const el of $('furniture-body').querySelectorAll('button,input,select'))el.disabled=busy||!ready;
-  $('category-rename').disabled=$('category-remove').disabled=busy||!ready||category==='general';
+  for(const el of $('placement-action').querySelectorAll('button'))el.disabled=busy||!ready||!chosen;
+  $('category-rename').disabled=$('category-remove').disabled=busy||!ready||!category||category==='general';
   $('placed-list').disabled=busy||!placed.length;
   $('library-combine').hidden=!assetId;combineOptions('library',assetId?{id:''}:null);fields();
  }
@@ -172,14 +174,17 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
   }catch(e){draft=null;notice(e.message,true);paint();return false}
   finally{busy=false;draw();drain()}
  }
- $('library-category').onchange=e=>{category=e.target.value;assetId='';draw()};
+ function categoryView(next){
+  category=next;catalog.resetAssets();$('import-category').value=next||'general';
+ }
+ $('library-category').onchange=e=>{categoryView(e.target.value);assetId='';$('category-name').value='';draw()};
  $('category-form').onsubmit=async e=>{
   e.preventDefault();const name=$('category-name').value.trim();if(!name){$('category-name').focus();notice('请填写新分类的名称。');return}
-  const id=uid();await commit({type:'category-add',id,name},()=>{category=id;$('category-name').value='';$('category-tools').open=false});
+  const id=uid();await commit({type:'category-add',id,name},()=>{categoryView(id);$('category-name').value='';$('category-tools').open=false});
  };
  $('category-rename').onclick=()=>void commit({type:'category-rename',category,name:$('category-name').value},()=>{$('category-name').value=''});
- $('category-remove').onclick=()=>void commit({type:'category-remove',category},()=>{category='general'});
- $('asset-category').onchange=e=>{const next=e.target.value;void commit({type:'reclassify',category:next,assetId},()=>{category=next})};
+ $('category-remove').onclick=()=>void commit({type:'category-remove',category},()=>{categoryView('general')});
+ $('asset-category').onchange=e=>{const next=e.target.value;void commit({type:'reclassify',category:next,assetId},()=>{categoryView(next)})};
  $('delete-asset').onclick=()=>void commit({type:'asset-remove',assetId});
  const filesInput=$('asset-files'),importIds=new WeakMap();
  const isModel=file=>/\.glb$/i.test(file.name);
@@ -193,7 +198,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  filesInput.onchange=()=>{showFiles();$('import-errors').replaceChildren();$('import-errors').hidden=true};
  $('import-form').onsubmit=async e=>{
   e.preventDefault();if(!editing||busy||!ready)return;
-  const files=[...filesInput.files],models=files.filter(isModel),group=category,name=$('asset-name').value;
+  const files=[...filesInput.files],models=files.filter(isModel),group=$('import-category').value||'general',name=$('asset-name').value;
   if(models.length&&models.length!==files.length){notice('请将 GLB 模型与图片分两次导入。',true);return}
   const groups=models.length?models.map(f=>[f]):[files],failures=[],errors=$('import-errors');
   busy=true;++reading;draw();errors.replaceChildren();errors.hidden=true;
@@ -211,7 +216,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
       apply(data);
      }
      if(triangleCount(layout.assets.find(a=>a.id===id)?.model)>=highFaceCount)heavy++;
-     assetId=id;successes++;
+     categoryView(group);assetId=id;successes++;
     }catch(error){
      if(error.status===409||error.status===401){stop=true;refreshNotice=''}
      failures.push(...groupFiles);const li=document.createElement('li');li.textContent=file.name+' · '+error.message;errors.append(li);
@@ -222,7 +227,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
     if(successes){const retry=new DataTransfer();failures.forEach(f=>retry.items.add(f));filesInput.files=retry.files;showFiles()}
     notice(groups.length===1?errors.firstElementChild.textContent:'已导入 '+successes+' / '+groups.length+'，请查看文件提示。',true);
    }else{
-    $('import-form').reset();showFiles();$('import-tools').open=false;
+    $('import-form').reset();$('import-category').value=group;showFiles();$('import-tools').open=false;
     notice('已导入 '+successes+' 件家具'+(heavy?' · '+heavy+' 件超过或达到 10 万三角面，可在素材库查看。':''));
    }
   }finally{busy=false;draw();drain()}
@@ -270,6 +275,42 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  $('move-on-plan').onclick=()=>void chooseSpot(true);
  $('placed-list').onchange=e=>{onInteraction();selected=e.target.value;popupId='';draft=null;fields();paint();if(selected)focusRoom()};
  $('item-device').onchange=e=>void commit({type:'set-device',id:selected,device:e.target.value});
+ function refreshSeat(){
+  if($('quick-turn').hidden||$('seat-actions').hidden)return;
+  const other=!!actions.hasGuest?.();
+  const table=$('seat-actions').dataset.table==='yes';
+  $('sit-here').hidden=table;
+  $('guest-sit-here').hidden=table||!other;
+  const mine=table?'坐到桌边':'我来坐';
+  if($('my-seat-here').textContent!==mine)$('my-seat-here').textContent=mine;
+  const title='请主住户坐下';
+  if($('sit-here').textContent!==title)$('sit-here').textContent=title;
+ }
+ $('my-seat-here').onclick=()=>{
+  const i=current();
+  if(editing||!ready||busy||!i||i.id!==popupId||i.id!==$('seat-actions').dataset.item)return;
+  const reason=actions.sitPlayer(i.id);
+  if(reason){$('seat-feedback').textContent=reason;paint();return}
+  dismiss();paint();
+ };
+ for(const other of [false,true]){
+  $(other?'guest-sit-here':'sit-here').onclick=()=>{
+   const i=current();
+   if(editing||!ready||busy||!i||i.id!==popupId||i.id!==$('seat-actions').dataset.item)return;
+   const reason=actions.sit?.(i.id,other);
+   if(reason){
+    let message=reason;
+    if(reason.startsWith('暂时不能入座')){
+     const objects=furnishingsForResident(layout),seat=objects.find(v=>v.id===i.id);
+     const cushion=seat&&objects.find(o=>o!==seat&&/抱枕|靠枕|靠垫|cushion|pillow/i.test(o.name)&&
+      o.y>seat.y&&Math.hypot(o.x-seat.x,o.z-seat.z)<Math.min(seat.w,seat.d)*.5);
+     if(cushion)message='座面上有靠枕，请先移开靠枕再试。';
+    }
+    $('seat-feedback').textContent=message;paint();return;
+   }
+   dismiss();paint();
+  };
+ }
  $('drawer-cabinet').onclick=()=>$('quick-cabinet').click();
  $('quick-tv').onclick=$('drawer-tv').onclick=()=>{const i=current();if(i)tv.inspect(i,layout.assets.find(a=>a.id===i.assetId))};
  $('quick-remove').onclick=$('remove-item').onclick=()=>void commit({type:'remove',id:selected},()=>{selected=''});
@@ -381,7 +422,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
    if(picking||busy||press){notice('请先完成当前操作。',true);return false}
    editing=value;controlItem=null;draft=null;drag=null;dismiss();fields();paint();drain();return true;
   },
-  model,dismiss,tv,refreshIfNew:rev=>{if(!ready)void initial.then(()=>{if(ready&&rev>layout.revision)void refresh()});else if(rev>layout.revision)void refresh()},menuVisible:()=>!$('quick-turn').hidden,report:message=>notice(message,true),
+  model,dismiss,tv,playerFeedback:actions.playerFeedback,refreshSeat,refreshIfNew:rev=>{if(!ready)void initial.then(()=>{if(ready&&rev>layout.revision)void refresh()});else if(rev>layout.revision)void refresh()},menuVisible:()=>!$('quick-turn').hidden,report:message=>notice(message,true),
   blocked(item,source){return obstruction(layout,item,layout.items.find(i=>i.id===item.id),source)},
   anchor(x,y){
    const menu=$('quick-turn');if(menu.hidden)return;
@@ -394,7 +435,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
    const item=layout.items.find(i=>i.id===id);if(!point||!item||busy||press||picking)return false;
    // Opening the TV controls selects no resident. Only an explicit invitation does.
    const asset=layout.assets.find(a=>a.id===item.assetId);
-   if(editing||!asset||!isTelevision(item,asset))onInteraction();
+   if(editing||!asset||!isTelevision(item,asset)&&!seatType(asset.name)&&!playerTable(asset.name)&&!/衣柜|鞋.*柜|衣橱|衣帽柜/.test(asset.name))onInteraction();
    if($('placed-page').hidden)$('tab-furniture').click();
    press={id,x:e.clientX,y:e.clientY,moved:false};if(popupId!==id)dismiss();
    ++reading;selected=id;draft=null;drag=!editing||item.locked?null:{dx:item.x-point.x,dz:item.z-point.z};focusRoom();draw();paint();return true;
@@ -413,7 +454,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
     if(!editing&&item&&asset&&isTelevision(item,asset)){
      dismiss();fields();paint();drain();tv.inspect(item,asset);return;
     }
-    popupId=popupId===id?'':id;fields();paint();drain()
+    $('seat-feedback').textContent='';popupId=popupId===id?'':id;fields();paint();drain()
    }
    else if(cancelled){draft=null;fields();paint();drain()}else saveTransform();
   },

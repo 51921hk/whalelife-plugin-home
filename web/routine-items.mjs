@@ -75,3 +75,31 @@ export function activityView(a){
  }
  return {...a,title,thought,...(plan?{wearPlan:plan}:{}),...(title!==a.title?{sourceTitle:a.title}:{})};
 }
+
+// Normalize once at the activity boundary. Older saves only carry a label.
+export function sofaMode(p){
+ if(p?.kind!=='sofa'||p.handset||p.watchTV)return null;
+ if(p.sofaMode==='read'||p.sofaMode==='rest')return p.sofaMode;
+ return /阅读|看书|读[^，。]{0,8}书|读小说|日记|漫画|翻书/.test(p.label||'')?'read':'rest';
+}
+// The built-in sofa activity means reading, even for titles like an album
+// or anthology. A manual seat or a custom template need not mean reading.
+export function plannedSofa(a){
+ if(a?.kind!=='sofa')return;
+ if(a.sofaMode==='read'||a.sofaMode==='rest')return a.sofaMode;
+ if(!a.customId&&!/休息|打盹|坐一会|小憩|发呆/.test(a.title||''))return 'read';
+ return sofaMode({kind:'sofa',label:a.title});
+}
+export function readsBook(p){
+ if(p?.kind==='sofa')return sofaMode(p)==='read';
+ return !p?.handset&&(p?.kind==='desk'&&!/电脑|游戏|galgame/i.test(p.label)||/看书|读书|读小说|日记/.test(p?.label));
+}
+// A label or a waiting phase can change without giving up the occupied seat.
+export function syncActivity(p,a){
+ if(!p||!a||p.kind!==a.kind||p.activityToken&&p.activityToken!==a.token)return;
+ if(a.kind==='sofa'&&a.token&&p.activityToken===a.token&&!p.handset&&!p.watchTV)p.sofaMode=plannedSofa(a);
+ if(a.kind==='window'||a.kind==='meal'){
+  p.label=a.title;
+  if(a.kind==='meal')p.waitMeal=!!a.waitMeal;
+ }
+}

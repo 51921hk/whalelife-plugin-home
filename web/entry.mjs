@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {beginRoom} from './display-model.mjs';
-import {switchRuntime,progress} from './home-runtime.mjs';
+import {switchRuntime,progress,requestTransfer} from './home-runtime.mjs';
 const $=id=>document.getElementById(id),page=document.documentElement;
 const key='whalelife-home-instance-v1',token=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(36)).join('-');
 const id=token(),bus=typeof BroadcastChannel==='function'?new BroadcastChannel(key):null;
@@ -8,7 +8,17 @@ const params=new URLSearchParams(location.hash.slice(1));
 let handoff=params.get('handoff');
 try{if(handoff)sessionStorage.setItem(key+'-handoff',handoff);else handoff=sessionStorage.getItem(key+'-handoff')}catch{}
 let peer=null,peerKey='',owned=false,release=null,waiting=false,hidden=false,leaving=false,boot=null,screen='loading',timer;
-let retired=false;
+function requestedPopup(){
+ try{return !!handoff&&params.has('handoff')&&sessionStorage.getItem(key+'-transfer')===handoff}catch{return false}
+}
+let retired=false,remotePark=false,explicit=false;
+// A copied URL is not a request to take the scene from another browser.
+const reclaim=history.state?.homeTransfer===true||requestedPopup();
+if(reclaim||params.has('handoff')){
+ try{sessionStorage.removeItem(key+'-transfer')}catch{}
+ params.delete('handoff');
+ history.replaceState({...history.state,homeTransfer:false},'',location.pathname+location.search+(params.size?'#'+params:''));
+}
 let lastBeat=0,blockUntil=0,other='',takeover=false;
 const read=()=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
 function announce(type,to=''){
@@ -28,6 +38,7 @@ function visible(){
  // retired canvas or release the newly acquired lock ahead of navigation.
  if(run&&retired){
   leaving=true;owned=false;clearInterval(timer);
+  if(explicit)history.replaceState({...history.state,homeTransfer:true},'');
   progress('恢复房间与原画质…',1);location.reload();return;
  }
  switchRuntime(run,fallbackOwner);
@@ -45,6 +56,8 @@ function visible(){
  });
 }
 function parked(){
+ $('home-restore').textContent=remotePark?'接管此窗口':'在此窗口恢复';
+ $('home-focus').hidden=remotePark;
  $('home-sleep-title').textContent=peer&&!peer.closed?'家已在独立窗口中运行':'家已在另一个窗口中运行';
  $('home-focus').textContent=peer&&!peer.closed?'聚焦新窗口':'聚焦运行窗口';
  page.dataset.homeState='sleeping';$('home-curtain').inert=false;
@@ -69,14 +82,33 @@ function park(next=''){
  blockUntil=Date.now()+(next?4200:0);
  if(!next)announce('left');
 }
-function enter(){
- if(leaving)return;
+window.addEventListener('home:server-park',()=>{
+ remotePark=true;takeover=false;explicit=false;
+ park('server');
+});
+async function enter(force){
+ if(leaving){release?.();return}
+ // Avoid compiling a second scene in a passive tab. The authoritative check
+ // still runs on enter in case both pages start at the same time.
+ if(!force){
+  try{
+   const r=await fetch('./residents',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({op:'probe'}),cache:'no-store',signal:AbortSignal.timeout(2400)});
+   if(r.ok&&(await r.json()).occupied){
+    remotePark=true;parked();release?.();release=null;return;
+   }
+  }catch{/* A failed probe grants no ownership. The actual enter is still checked. */}
+ }
+ if(leaving){release?.();return}
+ explicit=force;
+ if(force)requestTransfer();
  owned=true;takeover=false;other='';beat();
  page.dataset.homeState=screen;$('home-curtain').inert=screen==='ready';
  visible();
 }
 async function acquire(force=false){
- if(owned||waiting||leaving)return;
+ if(owned||waiting||leaving||remotePark&&!force)return;
+ if(force)remotePark=false;
  if(force){takeover=true;announce('claim')}
  waiting=true;
  try{
@@ -85,14 +117,14 @@ async function acquire(force=false){
    await navigator.locks.request(key,{ifAvailable:!force},async lock=>{
     if(!lock||leaving)return;
     const held=new Promise(resolve=>release=resolve);
-    enter();await held;
+    await enter(force);await held;
    });
   }else{
    const prior=read();
    if(!force&&prior&&Date.now()-prior.at<6000)return;
    localStorage.setItem(key,JSON.stringify({id,at:Date.now()}));
    await new Promise(r=>setTimeout(r,90));
-   if(fallbackOwner())enter();
+   if(fallbackOwner())await enter(force);
   }
  }catch(e){console.warn('家 · 窗口接管失败',e)}
  finally{waiting=false;if(!owned&&!leaving)parked()}
@@ -117,6 +149,7 @@ window.addEventListener('storage',e=>{
  if(e.key===key&&owned&&!fallbackOwner())park('peer');
 });
 function poll(){
+ if(remotePark)return;
  if(owned){beat();return}
  if(takeover){announce('claim');return}
  if(peer?.closed){peer=null;lastBeat=blockUntil=0}
@@ -133,7 +166,9 @@ $('pop').onclick=e=>{
  }
  const url=new URL(e.currentTarget.href),args=new URLSearchParams(url.hash.slice(1));
  peerKey=token();args.set('handoff',peerKey);url.hash=args.toString();
+ try{sessionStorage.setItem(key+'-transfer',peerKey)}catch{}
  const child=window.open(url.href,'_blank','popup,width=1260,height=840,resizable=yes');
+ try{sessionStorage.removeItem(key+'-transfer')}catch{}
  if(!child){$('message').textContent='浏览器未打开独立窗口，请允许弹窗后重试。';return}
  peer=child;child.opener=null;park('peer');
 };
@@ -152,4 +187,4 @@ if(window.parent!==window&&typeof IntersectionObserver==='function'){
 window.addEventListener('beforeunload',()=>{if(owned)announce('closing')});
 window.addEventListener('pagehide',()=>{leaving=true;clearInterval(timer);park()});
 window.addEventListener('pageshow',e=>{if(e.persisted)start(false)});
-start(params.has('handoff'));
+start(reclaim);

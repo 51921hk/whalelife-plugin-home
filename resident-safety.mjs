@@ -1,5 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {distance,physical,present,refuge,sweptDistance} from './web/roommates.mjs';
+import {distance,physical,present,refuge,reserve,sweptDistance} from './web/roommates.mjs';
+import {activityTarget} from './web/resident-activity.mjs';
 import {coreRadius} from './web/resident-space.mjs';
 import {navigator} from './web/resident-nav.mjs';
 import {roomAt} from './web/resident-path.mjs';
@@ -8,6 +9,17 @@ import {follow} from './web/resident.mjs';
 import {cabinetStop} from './web/wardrobe.mjs';
 
 const hard=2*coreRadius+.006;
+// Old interrupted departures could save an idle point inside the sofa.
+// Reconnect only the matching slot on the unchanged layout, without moving it.
+export function restoreSofaContact(p,owner,objects){
+ if(p?.kind!=='blocked'||p.motion!=='idle'||p.support)return p;
+ const life={activityKind:'sofa',sleep:'awake'};
+ const seat=reserve(owner,activityTarget(life,objects),life,objects,[]);
+ if(!seat?.sharedSeat||distance(p,seat)>.002)return p;
+ const stand=navigator(objects).poses(seat)[0]?.anchor;
+ if(!stand)return p;
+ return {...p,support:seat.support,sharedSeat:seat.sharedSeat,stand,pose:'sit',motion:'sit',transfer:1};
+}
 export function separateSeats(goal,other){
  return goal?.sharedSeat&&other?.sharedSeat&&goal.sharedSeat!==other.sharedSeat&&
   goal.support?.id&&goal.support.id===other.support?.id&&distance(goal,other)>=.82;

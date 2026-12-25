@@ -6,7 +6,7 @@ export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const present=p=>p&&p.motion!=='away'&&p.pose!=='away';
 export function physical(p){
  if(p?.lane)return {x:p.x+p.lane.dx,z:p.z+p.lane.dz};
- if(!p?.stand||!p.support||p.transfer>=1)return p;
+ if(!p?.stand||!p.support||!Number.isFinite(p.transfer)||p.transfer>=1)return p;
  const m=p.transfer*p.transfer*(3-2*p.transfer),t=Math.min(1,Math.max(0,(m-.19)/.71)),u=t*t*(3-2*t);
  return {x:p.stand.x+(p.x-p.stand.x)*u,z:p.stand.z+(p.z-p.stand.z)*u};
 }

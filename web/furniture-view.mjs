@@ -318,12 +318,12 @@ export function furnitureScene(scene,camera,stage,controls,render,preload,lightI
   if(barrier&&(!target||barrier.distance<target.distance))return {window,door:barrier.object.parent.userData.doorId};
   if(!target)return {};
   let placed=target.object;while(placed.parent&&placed.parent!==group)placed=placed.parent;
-  return {item:placed.userData.id,point:point()};
+  return {item:placed.userData.id,point:camera.isPerspectiveCamera?{x:target.point.x,z:target.point.z}:point()};
  }
  let pointer=null;
  const downward=new T.Raycaster(),down=new T.Vector3(0,-1,0);
  return {
-  update(next){update(next);render()},orient,pick,glow:models.glow,setReflection:models.setReflection,
+  useCamera(value){camera=value},update(next){update(next);render()},orient,pick,glow:models.glow,setReflection:models.setReflection,
   releaseQueue:models.releaseQueue,ready:models.ready,instance:models.instance,
   tvScreen(id){
    const solid=models.screen(id);if(solid)return solid;
@@ -343,6 +343,13 @@ export function furnitureScene(scene,camera,stage,controls,render,preload,lightI
    const box=models.bounds(state.selected)??(meshes.has(state.selected)?new T.Box3().setFromObject(meshes.get(state.selected)):null);
    if(!box)return;
    const screen=stage.getBoundingClientRect(),v=new T.Vector3(),projected=new T.Box2();
+   if(camera.isPerspectiveCamera){
+    box.getCenter(v).project(camera);
+    if(Math.abs(v.z)>1||!Number.isFinite(v.x+v.y)){controls.dismiss();return}
+    if(Math.abs(v.x)>1.85||Math.abs(v.y)>2){controls.dismiss();return}
+    controls.anchor(screen.left+T.MathUtils.clamp((1+v.x)*screen.width/2,8,screen.width-8),
+     screen.top+T.MathUtils.clamp((1-v.y)*screen.height/2,Math.min(280,screen.height*.60),screen.height-88));return;
+   }
    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
     v.set(x,y,z).project(camera);projected.expandByPoint(v);
    }

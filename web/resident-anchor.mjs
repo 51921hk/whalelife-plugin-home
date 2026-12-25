@@ -29,6 +29,12 @@ function seatPoints(goal){
  for(const x of [0,-.55,.55,-1,1])for(const z of [0,-.75,.75]){
   points.push(worldPoint(s,x*side,z*front));
  }
+ // A compact stool may have a safe side approach even if its centre
+ // lies inside a neighbour's clearance margin. Stay on the seat surface.
+ if(goal.kind==='seat'&&Math.min(s.w,s.d)<.5){
+  const r=Math.min(.10,Math.min(s.w,s.d)*.28);
+  for(const u of [-r,0,r])for(const v of [-r,0,r])points.push(worldPoint(s,u,v));
+ }
  return points;
 }
 export function interactionPoses(goal,safe){

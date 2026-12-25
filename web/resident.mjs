@@ -1,19 +1,21 @@
 /*! SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {duration as dwellSeconds,manualQuietSeconds} from './home-state.mjs';
+import {duration as dwellSeconds,manualQuietSeconds,planPoint} from './home-state.mjs';
 import {awake} from './home-runtime.mjs';
-import {itemPlan} from './routine-items.mjs';
+import {itemPlan,syncActivity} from './routine-items.mjs';
 import {habitStops,habitNames} from './home-habits.mjs';
 import {windowTarget,agendaClient,activityPresence,houseCapabilities,televisionWitness} from './resident-agenda.mjs';
 import {routineLife,homeHour,periodOf,quietSeconds,phaseName} from './home-period.mjs';
 import {rooms,center} from "./house.mjs";
-import {furnishingsForResident,floorRoute,roomAt} from './resident-path.mjs';
-import {activityTarget} from './resident-activity.mjs';
+import {furnishingsForResident,roomAt} from './resident-path.mjs';
+import {activityTarget,seatTarget} from './resident-activity.mjs';
+import {distance,sweptDistance} from './roommates.mjs';
 
 import {stageDressing,finishDressing} from './closet-rules.mjs';
 import {closets,cabinetStop,desired,dressingStops,shelves,names,shoeProtectionSeconds} from './wardrobe.mjs';
 
 import {track,stride,classicGait,soleOffsets} from './resident-stride.mjs';
 import {coreRadius} from './resident-space.mjs';
+import {passageSample,ticketTime} from './passage.mjs';
 import {navigator} from './resident-nav.mjs';
 
 import {gardenKind,gardenTarget,gardenRoute,groundPose} from './garden-life.mjs';
@@ -56,10 +58,41 @@ function slow(leg,t){
  }
  return p;
 }
-// A shared timeline includes both walks and pauses. Reopening during a
-// change resumes the same gesture; an elapsed timeline stays at its end.
+export const onSharedSofa=p=>!!(p?.sharedSeat&&p.support&&p.support.id!=='garden-bench'&&
+ (p.kind==='sofa'||p.kind==='blocked')&&p.motion==='sit'&&!p.leaving&&(p.transfer??1)>=1);
+
+// Validate the transfer AND the onward journey before giving up a seat.
+// The arrival dock may now be on the wrong side of a seated neighbour.
 export function itinerary(here,dest,objects,cabs,want,speed,autoIndoor=true,avoid=null,ratio=1,gait=classicGait()){
  const nav=navigator(objects);
+ const plan=origin=>planLegs(origin,dest,nav,cabs,want,speed,autoIndoor,avoid,ratio,gait);
+ if(!onSharedSofa(here)||!avoid)return plan(here);
+ const stands=nav.poses({...here,pose:'sit'}).map(g=>g.anchor);
+ // Prefer a short diagonal step off the front to sliding along the cushion
+ // towards an armrest. Work in sofa coordinates, including rotated layouts.
+ const s=here.support,dx=here.x-s.x,dz=here.z-s.z;
+ const u=dx*s.c+dz*s.s,v=dz*s.c-dx*s.s;
+ for(const offset of [.6,1.12]){
+  const side=Math.sign(u)*Math.min(offset,Math.max(0,s.w/2+.04-Math.abs(u)));
+  const out=Math.sign(v)*(s.d/2+coreRadius+.055)-v;
+  if(side&&out)stands.push({x:here.x+side*s.c-out*s.s,z:here.z+side*s.s+out*s.c});
+ }
+ stands.sort((a,b)=>distance(here,a)-distance(here,b));
+ if(here.stand)stands.unshift(here.stand);
+ const gap=distance(here,avoid),buffer=Math.max(.8,avoid.radius??0);
+ for(const [i,stand] of stands.entries()){
+  if(!stand||stands.slice(0,i).some(p=>distance(stand,p)<.001))continue;
+  if(!nav.safe(stand,stand)||!nav.safe(here,stand,coreRadius,here.support.id))continue;
+  if(distance(stand,avoid)<buffer||sweptDistance(here,stand,avoid,avoid)<Math.min(gap,buffer)-1e-7)continue;
+  const legs=plan({...here,stand});
+  if(legs.length&&!legs.some(leg=>leg.target.blocked))return legs;
+ }
+ return [];
+}
+
+// A shared timeline includes both walks and pauses. Reopening during a
+// change resumes the same gesture; an elapsed timeline stays at its end.
+function planLegs(here,dest,nav,cabs,want,speed,autoIndoor,avoid,ratio,gait){
  let start=here&&(!here.worktop&&here.stand||{x:here.x,z:here.z}),heading=here?.yaw;
  const legs=[];
  const braking=brakeLeg(here,nav);
@@ -67,7 +100,7 @@ export function itinerary(here,dest,objects,cabs,want,speed,autoIndoor=true,avoi
  for(const step of dest.habit?habitStops(dest,here?.wear||want):dressingStops(cabs,here,dest,want,autoIndoor)){
   let g=step.target,route;
   if(g.kind==='stroll'){
-   route=gardenRoute(start,g,nav,avoid,at=>strollPath(at,nav,g.activityToken));
+   route=gardenRoute(start,g,nav,avoid,at=>strollPath(at,nav,g.activityToken,onSharedSofa(here)?avoid:null));
    if(route){const end=route.at(-1),prev=route.at(-2);g={...g,...end,place:'',room:roomAt(end.x,end.z)||g.room,yaw:Math.atan2(end.x-prev.x,end.z-prev.z)}}
   }else for(const candidate of nav.poses(g)){
    // Washing and grooming share the same standing point at the vanity.
@@ -83,7 +116,7 @@ export function itinerary(here,dest,objects,cabs,want,speed,autoIndoor=true,avoi
   const distant=end&&Math.hypot(end.x-g.x,end.z-g.z);
   const far=g.support?Math.hypot(g.support.w,g.support.d)*.5+.85:g.kind==='wardrobe'?1.2:2.5;
   if(!route||distant>far){
-   const safe=start&&nav.margin(start)>coreRadius?start:floorRoute(null,start?{...start,room:roomAt(start.x,start.z)}:{...g,support:null},objects)?.[0];
+   const safe=start&&nav.margin(start)>coreRadius?start:nav.route(null,start?{...start,room:roomAt(start.x,start.z)}:{...g,support:null})?.[0];
    if(!safe)break;
    legs.push({...step,target:{...g,blocked:true,pose:'idle',kind:'blocked',support:null,label:'通道被家具挡住',place:roomAt(safe.x,safe.z)?'屋内':'玄关'},
     path:[safe],keys:[],duration:0,pause:0,next:step.wear});break;
@@ -97,7 +130,7 @@ export function itinerary(here,dest,objects,cabs,want,speed,autoIndoor=true,avoi
   }
   const keys=track(path,heading??final,final,cruise,nav.speedAt,nav.retreat,nav.passingPoint,ratio,gait);
   const leave=!legs.length&&here?.support&&here.stand&&['sit','lie'].includes(here.motion)?{
-   target:{...here},seconds:here.motion==='lie'?2.65:1.2}:null;
+   target:{...here},seconds:here.motion==='lie'?2.65:onSharedSofa(here)?Math.max(1.2,distance(here,here.stand)*1.5):1.2}:null;
   if(leave){delete leave.target.feet;delete leave.target.leaving}
   const align=g.worktop?track([end,{x:g.x,z:g.z}],final,final,.32,null,null,null,ratio,gait):null;
   const duration=keys.at(-1).t+(leave?.seconds??0)+(align?.at(-1).t??0);
@@ -119,8 +152,19 @@ export function follow(trip,t){
  if(!trip?.legs.length)return null;
  let elapsed=Math.max(0,t-trip.began);
  for(const leg of trip.legs){
-  const {path,keys,leave,target,wear,next,duration,pause}=leg;
+  const {path,keys,leave,target,wear,next,pause}=leg;
+  let duration=leg.duration;
   if(leg!==trip.legs.at(-1)&&elapsed>=duration+pause){elapsed-=duration+pause;continue}
+  if(leg.passes){
+   for(let i=leg.passes.length-1;i>=0;i--){
+    const pass=leg.passes[i];
+    duration-=pass.duration;
+    if(elapsed<pass.at)continue;
+    if(elapsed>=pass.at+pass.duration){elapsed-=pass.duration;continue}
+    if(pass.keys||!leave||pass.at>=leave.seconds)return passageSample(pass,elapsed-pass.at,wear);
+    elapsed=pass.at;
+   }
+  }
   if(leg.brake&&elapsed<duration)return slow(leg,elapsed);
   if(leave&&elapsed<leave.seconds){
    return {...leave.target,transfer:(leave.target.transfer??1)*(1-elapsed/leave.seconds),leaving:true,wear:leave.target.wear};
@@ -182,7 +226,10 @@ export function resident(update){
    if(intent?.type==='auto'){const p=sample();intent={type:'hold'};until=now();pauseHere(p)}
    return;
   }
-  if(intent?.action?.token!==a.token){
+  if(intent?.action?.token===a.token){
+   syncActivity(trip?.legs.at(-1)?.target,a);
+   intent.action=a;
+  }else{
    intent={type:'auto',phase:periodOf(homeHour(mode)),seq:0,action:a};relocate();update();
    if(a.kind==='tvPick')document.dispatchEvent(new CustomEvent('home:choose-film',{detail:{token:a.token,video:a.video,event:a.forEvent}}));
   }
@@ -241,6 +288,10 @@ export function resident(update){
    const room=rooms.find(o=>o.id===local.room);if(!room)return;
    const [x,z]=center(room);dest={x,z,room:room.id,kind:room.id,place:room.name,label:'前往'+room.name,pose:'idle',yaw:local.yaw??0};
   }
+  if(local?.seatId){
+   dest=seatTarget(objects,local.seatId,tvId);
+   if(!dest||!here||here.motion==='away'||dest.room!==local.room)return false;
+  }
   if(local?.type==='go'&&gardenKind(local.activity))dest=gardenTarget(local.activity,local.activity==='garden'?'在庭院散步':'坐在露台长凳上休息');
   if(local?.type==='go'&&['sofa','meal'].includes(local.activity))dest=activityTarget({activityKind:local.activity,activity:local.activity==='sofa'?'坐沙发':'用餐',sleep:'awake',activityToken:'duo-'+local.activity},objects);
   if(local?.type==='wear'){
@@ -255,7 +306,9 @@ export function resident(update){
    if(plan){dest.dressShelf=shelf;dest.wearPlan=plan}
   }
   if(dest.kind==='shoes'&&plan)dest.wearPlan=plan;
-  if(neighbors)dest=neighbors.target(dest,presence,objects);
+  if(neighbors)dest=neighbors.target(dest,presence,objects,local);
+  if(local?.seatId&&dest.support?.id!==local.seatId)return false;
+  if(local?.type==='wear'&&dest.kind!=='wardrobe')return false;
   let want=desired(presence,dest);
   if(dest.kind==='wardrobe'&&plan)want={...(here?.wear||want),...(plan.action==='wear'?{outfit:plan.item}:{})};
   if(dest.kind==='bed'&&a?.kind==='sleep'||local?.type==='auto'&&!hasPlanner&&phase==='night')want={outfit:10,shoe:-1};
@@ -272,13 +325,19 @@ export function resident(update){
     const start=here||(resume?follow(saved,t):null);
     const speed=presence.sleep==='sleepy'?.62:.84;
     // An invitation on the same sofa should not force a stand-up / sit-down cycle.
-    const seated=(dest.watchTV||local?.activity==='sofa')&&here?.motion==='sit'&&here.transfer>=.99&&!here.leaving&&here.support?.id===dest.support?.id&&here.stand;
+    const seated=(dest.watchTV||local?.activity==='sofa'||local?.seatId)&&here?.motion==='sit'&&here.transfer>=.99&&!here.leaving&&here.support?.id===dest.support?.id&&here.stand;
     const autoIndoor=(!local||local.type==='auto')&&!presence.movedDuringActivity;
     const gait=neighbors?.gait?.();
-    let legs=seated?[{target:dest,path:[here.stand],keys:[],wear:here.wear,next:here.wear,duration:0,pause:0,staySeated:true}]:itinerary(start,dest,objects,cabs,want,speed,autoIndoor,neighbors?.avoid(dest),1,gait);
+    let legs=seated?[{target:dest,path:[here.stand],keys:[],wear:here.wear,next:here.wear,duration:0,pause:0,staySeated:true}]:itinerary(start,dest,objects,cabs,want,speed,autoIndoor,neighbors?.avoid(dest,start),1,gait);
+    if(!legs.length&&onSharedSofa(start)){
+     if(local?.type==='auto')intent=null;
+     return false;
+    }
     if(neighbors&&(!legs.length||legs.at(-1)?.target.blocked))legs=itinerary(start,dest,objects,cabs,want,speed,autoIndoor,null,1,gait);
     const finalLeg=legs.at(-1);
-    if(local?.type==='wear'&&!stageDressing(finalLeg,local.claim,local.item))return false;
+    if(local?.seatId&&(!finalLeg||legs.some(l=>l.target.blocked)||finalLeg.target.support?.id!==local.seatId||finalLeg.target.pose!=='sit'))return false;
+    if(local?.type==='wear'&&(!finalLeg||finalLeg.target.blocked||finalLeg.target.kind!=='wardrobe'||
+       finalLeg.next[local.shelf===2?'shoe':'outfit']!==local.item||!stageDressing(finalLeg,local.claim,local.item)))return false;
     if(finalLeg?.target.kind==='shoes'&&finalLeg.wear.shoe!==finalLeg.next.shoe)
      finalLeg.next.indoorUntil=t+legs.reduce((sum,l)=>sum+l.duration+l.pause,0)+shoeProtectionSeconds;
     trip={key,legs,layout:layoutKey,began:now()-(!here&&legs.length===1&&!gardenKind(dest.kind)&&dest.kind!=='stroll'?10:0),speed};
@@ -296,7 +355,7 @@ export function resident(update){
   if(last&&!last.blocked&&!last.noSeat){last.label=dest.label;last.sleeping=dest.sleeping}
  }
  function saveLocal(){
-  if(!trip||!intent)return;
+  if(!trip||!intent||intent.ticket)return;
   try{localStorage.setItem(localKey,JSON.stringify({...trip,intent,until}))}catch{}
  }
  function pauseHere(here){
@@ -313,6 +372,8 @@ export function resident(update){
   saveLocal();
  }
  function interrupt(){
+  if(intent?.outing)return;
+  if(intent?.ticket)intent=null;
   document.dispatchEvent(new Event('home:manual-control'));
   until=now()+manualQuietSeconds;
   if(intent?.type!=='hold'&&sample()){
@@ -339,6 +400,7 @@ export function resident(update){
   intent=restoredIntent=saved.intent;trip=saved;until=saved.until;return true;
  }
  function advance(){
+  if(intent?.ticket)return;
   if(hasPlanner&&autonomous&&intent?.type==='auto')applyDecision();
   if(!objects||document.hidden)return;
   if(!restored){restored=true;restoreLocal()}
@@ -352,6 +414,7 @@ export function resident(update){
    }
    return;
   }
+  if(intent?.room==='bath'&&trip?.legs.at(-1).target.queue&&neighbors?.waiting?.())return;
   if(intent?.type==='watch'&&keepingSeat())return;
   if(intent?.type==='watch')interrupt();
   if(editing){
@@ -380,13 +443,14 @@ export function resident(update){
   advance();update();void requestPulse();
  }
  function command(i){
-  if(editing||!objects||!validIntent(i))return false;
-  document.dispatchEvent(new Event('home:manual-control'));
-  if(i.type==='go')i.yaw=sample()?.yaw??0;
-  if(i.claim&&!cabs[i.shelf])return false;
+  if(intent?.outing||editing||!objects||!validIntent(i))return false;
+  const current=sample();
+  if(i.type==='go')i.yaw=current?.yaw??0;
+  if(i.type==='wear'&&(!cabs[i.shelf]||!current||current.motion==='away'))return false;
   const before=intent;
   intent=i;
   if(relocate()===false){intent=before;return false}
+  document.dispatchEvent(new Event('home:manual-control'));
   update();return true;
  }
  window.addEventListener('storage',e=>{
@@ -442,10 +506,11 @@ export function resident(update){
   const p=sample();if(!p)return null;
   groundPose(p,space);
   p.companion=intent?.type==='watch'&&p.watchTV&&media.read().state==='playing';if(p.watchTV&&media.read().state!=='playing'){p.watchTV=false;p.label='等待电视播放'}
-  return p;
+  return neighbors?.shown?.(p)??p;
  }
  function rejoin(r,revision){
   if(editing||layoutDoc?.revision!==revision||!r?.legs?.length||!r.active)return;
+  if(intent?.ticket){intent=null;until=0}
   if(intent&&intent.type!=='auto'&&until>now()&&!r.manual&&intent!==restoredIntent)return;
   if(!r.manual&&!canAct(r.active))return;
   const t=now();
@@ -455,7 +520,47 @@ export function resident(update){
   until=r.manual?(r.manualUntil/1000||t+Math.min(manualQuietSeconds,r.manual)):t;
   restored=true;
  }
- return {initial,rejoin,revision:()=>layoutDoc?.revision,coordinate(api){neighbors=api},
+ let lastReset='';
+ function remote(r){
+  if(!r||editing||intent?.type==='watch')return;
+  if(r.reset){
+   if(lastReset===r.reset)return;
+   lastReset=r.reset;
+   const here=sample();intent=null;until=0;
+   if(here)pauseHere(here);
+   try{localStorage.removeItem(localKey)}catch{}
+   if(life)relocate();
+   void requestPulse();update();return;
+  }
+  if(intent?.ticket===r.id)return;
+  document.dispatchEvent(new Event('home:pose-control'));
+  trip={legs:r.legs,began:now()-r.elapsed,layout:layoutKey,key:'chat',speed:.84};
+  intent={type:'hold',ticket:r.id,outing:r.kind==='outing'};
+  until=now()+86400;restored=true;update();
+ }
+ function ticket(){
+  return {id:intent?.ticket,elapsed:intent?.ticket?ticketTime(trip,sampleTime()-trip.began):0,reset:lastReset};
+ }
+ return {initial,remote,ticket,rejoin,revision:()=>layoutDoc?.revision,coordinate(api){neighbors=api},
+ passage(){return {trip,ticket:!!intent?.ticket,gait:neighbors?.gait?.(),elapsed:trip?sampleTime()-trip.began:0,pose:sample(),extend(seconds){
+  if(intent)until+=seconds;
+  saveLocal();
+ }}},
+ detour(other){
+  const p=sample(),last=trip?.legs.at(-1);
+  if(!last||!p||p.motion!=='walk'||p.yielding||intent?.ticket||last.target.habit||last.target.kind==='stroll'||gardenKind(last.target.kind))return;
+  const start={x:p.x,z:p.z,yaw:p.yaw,wear:p.wear};
+  const legs=itinerary(start,last.target,objects,cabs,last.next,trip.speed||.84,false,other,1,neighbors?.gait?.());
+  if(!legs.length||legs.some(l=>l.target.blocked))return;
+  if(last.swap)legs.at(-1).swap=last.swap;
+  trip={...trip,legs,began:now()};
+  if(intent)until=Math.max(until,trip.began+legs.reduce((v,l)=>v+l.duration+l.pause,0)+manualQuietSeconds);
+  saveLocal();
+ },
+ retryDoor(){
+  if(intent?.room!=='bath'||!trip?.legs.at(-1).target.queue)return false;
+  return relocate()!==false&&!trip?.legs.at(-1).target.blocked;
+ },
  preview(seconds=0){return follow(trip,sampleTime()+seconds)},
  delay(seconds){
   if(!trip||!(seconds>0))return;
@@ -473,18 +578,24 @@ export function resident(update){
    return desired(life,{kind:'stroll',pose:'idle'});
   return next;
  },configure,interrupt,
+ sitOn(id){
+  const goal=objects&&seatTarget(objects,id,tvId);
+  return !!goal&&command({type:'go',room:goal.room,seatId:id});
+ },
  leaveTV(){
   if(intent?.type!=='watch')return;
   until=0;releaseLocal();advance();update();void requestPulse();
  },
- mediaAvailable(group,films){socialOK=group;shelfOK=films},joinTV(){if(editing||media.read().state!=='playing'||!features.televisions.includes(tvId)||!available().includes('tv'))return false;document.dispatchEvent(new Event('home:manual-control'));intent={type:'watch'};relocate();update();return true},agenda:()=>hasPlanner?agenda.book():null,media:()=>media.read(),available,
+ mediaAvailable(group,films){socialOK=group;shelfOK=films},joinTV(){if(intent?.outing||editing||media.read().state!=='playing'||!features.televisions.includes(tvId)||!available().includes('tv'))return false;document.dispatchEvent(new Event('home:manual-control'));intent={type:'watch'};relocate();update();return true},agenda:()=>hasPlanner?agenda.book():null,media:()=>media.read(),available,
   async change(command){await agenda.send(command,driverSignal.signal);await requestPulse();applyDecision();update()},
   television(tv){tvId=tv?.id||'';media.room(tv);if(hasPlanner)applyDecision()},go:room=>command(gardenKind(room)?{type:'go',room:'foyer',activity:room}:{type:'go',room}),sitSofa:()=>command({type:'go',room:'living',activity:'sofa'}),dine:()=>command({type:'go',room:'dining',activity:'meal'}),wear:(shelf,item,claim)=>command({type:'wear',shelf,item,claim}),
   edit(value){editing=value;interrupt()},
   windows(next){if(apertures!==next){apertures=next;capabilities();relocate()}},apertures:()=>apertures,sample:snapshot,info:()=>({life,connected,loading,cabs,intent,editing,autonomous,until}),layout(layout){
   layoutDoc=layout;const next=furnishingsForResident(layout),key=JSON.stringify(next);
   if(key===layoutKey){capabilities();return}layoutKey=key;objects=next;cabs=closets(next);space=navigator(next);capabilities();
-  const resume=!restored&&restoreLocal();restored=true;if(!resume)relocate();update();
+  const resume=!restored&&restoreLocal();restored=true;
+  if(!resume&&relocate()===false&&intent?.seatId)interrupt();
+  update();
  }};
 }
 
@@ -492,12 +603,13 @@ export function drawResidentOnPlan(host,p,guest=false){
  const marker=guest?'guest-marker':'resident-marker';
  const svg=host.querySelector('svg');if(!svg)return;
  let g=svg.querySelector('.'+marker);
- if(!p||p.motion==='away'||p.z>12.54){g?.remove();return}
+ const point=planPoint(p);
+ if(!point||point.z>12.54){g?.remove();return}
  if(!g){
   const ns='http://www.w3.org/2000/svg';g=document.createElementNS(ns,'g');g.setAttribute('class',marker);g.setAttribute('pointer-events','none');
   const dot=document.createElementNS(ns,'circle');dot.setAttribute('r','.18');dot.setAttribute('fill',guest?'#ad574d':'#327d88');dot.setAttribute('stroke','#fff4d9');dot.setAttribute('stroke-width','.055');g.append(dot);
   const label=document.createElementNS(ns,'text');label.setAttribute('y','-.3');label.setAttribute('text-anchor','middle');label.setAttribute('font-size','.33');label.setAttribute('fill','#25494f');label.setAttribute('stroke','#fffaf0');label.setAttribute('stroke-width','.085');label.setAttribute('paint-order','stroke');label.textContent=guest?'同住者':'主住户';g.append(label);
  }
  if(!g.isConnected)svg.append(g);
- g.setAttribute('transform','translate('+p.x+' '+p.z+')');
+ g.setAttribute('transform','translate('+point.x+' '+point.z+')');
 }

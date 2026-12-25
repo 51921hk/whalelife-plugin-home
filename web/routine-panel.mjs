@@ -1,17 +1,57 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {catalog,periods,templates,targets,tempos,validate,limits,reset,optionsFor} from './routine-config.mjs';
+import {profiles,applyProfile,hours,catalog,periods,templates,targets,tempos,validate,limits,reset,optionsFor} from './routine-config.mjs';
 const el=id=>document.getElementById(id);
 const make=(tag,text='',cls='')=>{
  const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;
  return node;
 };
 const button=(title,fn)=>{const b=make('button',title);b.type='button';b.onclick=fn;return b};
-const groups=[['短动作','散步终点'],['日常'],['休闲','观影','午休','选片等待上限']];
+const groups=[['短动作','散步终点'],['日常'],['休闲','观影','午休','外出','选片等待上限']];
 async function json(url,data){
- const res=await fetch('./'+url,{cache:'no-store',signal:AbortSignal.timeout(8500),...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+ const res=await fetch('./'+url,{cache:'no-store',signal:AbortSignal.timeout(8500),...(data?{method:'POST',headers:{'Content-Type':'application/json','X-Home-Conflict':'snapshot'},body:JSON.stringify(data)}:{})});
  const value=await res.json();
- if(!res.ok)throw Error(value.error||'日程暂时无法读取');
+ if(res.status===409&&value.doc)value.conflict=true;
+ if(!res.ok&&!value.conflict)throw Error(value.error||'日程暂时无法读取');
  return value;
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Rebase only local changes onto the latest document. Resolve concurrent changes
+// to a single property conservatively, including deleted custom activities.
+export function rebaseSettings(base,mine,latest){
+ const doc=structuredClone(latest),remote=new Set(),conflicts=new Set();
+ const fields={profile:'性格',closeness:'陪伴倾向',encounters:'双人偶遇',tempo:'节奏',incidents:'小插曲',low:'主线下限',high:'主线上限'};
+ function leaf(parent,key,old,edit,current,label){
+  if(!same(current,old))remote.add(label);
+  if(same(edit,old)||same(edit,current))return;
+  if(!same(current,old)){conflicts.add(label);return}
+  if(edit===undefined)delete parent[key];else parent[key]=structuredClone(edit);
+ }
+ for(const role of targets){
+  const label={all:'共用',primary:'主住户',companion:'同住者'}[role];
+  const before=base[role],local=mine[role],next=latest[role];
+  if(!local||before&&!next){
+   leaf(doc,role,before,local,next,label+'设置');continue;
+  }
+  const old=before||base.all,active=next||latest.all;
+  if(!before&&next)remote.add(label+'独立设置');
+  const target=doc[role]??=structuredClone(active);
+  for(const k of Object.keys(fields))leaf(target,k,old[k],local[k],active[k],label+'·'+fields[k]);
+  for(const kind of Object.keys(old.items)){
+   const row=old.items[kind];
+   for(const key of Object.keys(row))leaf(target.items[kind],key,row[key],local.items[kind][key],active.items[kind][key],
+    label+'·'+(catalog[kind]?.label||kind));
+  }
+ }
+ const byId=a=>Object.fromEntries(a.map(v=>[v.id,v]));
+ const before=byId(base.custom),local=byId(mine.custom),current=byId(latest.custom),next=byId(doc.custom);
+ for(const id of new Set([...Object.keys(before),...Object.keys(local),...Object.keys(current)])){
+  const title=(current[id]||local[id]||before[id]).title;
+  if(before[id]&&local[id]&&current[id]){
+   for(const key of Object.keys(before[id]))leaf(next[id],key,before[id][key],local[id][key],current[id][key],title);
+  }else leaf(next,id,before[id],local[id],current[id],title);
+ }
+ doc.custom=Object.values(next);
+ return {doc,remote:[...remote],conflicts:[...conflicts]};
 }
 export function routinePanel(house){
  const dialog=el('rhythm'),note=el('rh-note'),custom=el('rh-custom'),insert=el('rh-insert');
@@ -47,11 +87,47 @@ export function routinePanel(house){
   }
   render();
  }
+ const conflict=el('rh-resolve');
+ let refreshTimer,checking=false;
+ async function refresh(){
+  if(checking||busy||dirty||document.hidden||!dialog.open||custom.open||insert.open||conflict.open)return;
+  checking=true;
+  try{
+   const result=await json('life/rhythm');
+   if(!busy&&!dirty&&dialog.open&&!custom.open&&!insert.open&&!conflict.open&&result.doc.revision>saved.revision){
+    adopt(result);note.textContent='已同步另一窗口的新设置';
+   }
+  }catch{/* A failed read never replaces an open form. */}finally{checking=false}
+ }
+ dialog.onclose=()=>{clearInterval(refreshTimer);conflict.close()};
+ window.addEventListener('focus',refresh);
+ document.addEventListener('visibilitychange',refresh);
+ function resolve(result){
+  const merge=rebaseSettings(saved,doc,result.doc);
+  const list=values=>values.slice(0,4).join('、')+(values.length>4?'等 '+values.length+' 项':'');
+  el('rh-diff').textContent='新版修改了'+(list(merge.remote)||'设置版本')+'。'+
+   (merge.conflicts.length?'重叠改动有'+list(merge.conflicts)+'。':'');
+  const load=keep=>{
+   conflict.close();custom.close();
+   adopt(result);
+   if(keep&&!same(result.doc,merge.doc)){
+    doc=merge.doc;dirty=true;render();
+    note.textContent='已合并，请核对后保存';
+   }else note.textContent='已加载新版';
+  };
+  el('rh-reload').onclick=()=>load(false);
+  el('rh-merge').onclick=()=>load(true);
+  conflict.showModal();
+ }
  async function commit(status=note){
   if(busy)return false;
   busy=true;dialog.inert=true;status.textContent='保存中…';
   try{
    const result=await json('life/rhythm',validate(doc));
+   if(result.conflict){
+    status.textContent='其他窗口已更新，请核对差异。';
+    resolve(result);return false;
+   }
    adopt(result);note.textContent='已保存，当前活动已按新时长计时';
    document.dispatchEvent(new Event('home:rhythm'));
    return true;
@@ -61,7 +137,10 @@ export function routinePanel(house){
  async function open(){
   if(dialog.open||busy)return;
   note.textContent='';group=0;scope='all';busy=true;
-  try{adopt(await json('life/rhythm'));dialog.showModal()}
+  try{
+   adopt(await json('life/rhythm'));dialog.showModal();
+   clearInterval(refreshTimer);refreshTimer=setInterval(refresh,2200);
+  }
   catch(e){el('agenda-note').textContent=e.message}
   finally{busy=false}
  }
@@ -113,7 +192,20 @@ export function routinePanel(house){
   for(const b of el('rh-speed').children)b.setAttribute('aria-pressed',String(b.dataset.pace===options().tempo));
   el('rh-explain').textContent='实际时长为表中区间 × '+tempos[options().tempo]+'，到位后随机计时。件数用于新的一天或重新安排。';
  }
+ const social=el('rh-together'),company=el('rh-company');
+ social.onchange=()=>{change().encounters=social.checked;render()};
+ company.onchange=()=>{change().closeness=company.value;render()};
+ const pick=el('rh-profile'),incidents=el('rh-incidents');
+ for(const [id,[label]] of Object.entries(profiles))pick.add(new Option(label,id));
+ pick.onchange=()=>{applyProfile(change(),pick.value);render()};
+ incidents.onchange=()=>{change().incidents=incidents.checked};
  function render(){
+  const [,wake,bed]=hours(options());
+  pick.value=options().profile||'balanced';incidents.checked=options().incidents!==false;
+  el('rh-clock').textContent=wake+':00 起 · '+bed+':00 休息';
+  social.checked=options().encounters!==false;
+  company.value=options().closeness||'balanced';el('rh-company-row').hidden=scope!=='companion';
+  el('rh-social-help').textContent=scope==='companion'?'只影响空闲选择，有空位时才会跟过去。':'双方都开启时才会偶遇。陪伴倾向可在同住者中调整。';
   inheritance();speed();
   el('rh-low').value=options().low;el('rh-high').value=options().high;
   for(const b of el('rh-tabs').children)b.setAttribute('aria-pressed',String(+b.dataset.group===group));
@@ -132,7 +224,7 @@ export function routinePanel(house){
   el('rh-tip').textContent=[
    '散步途经 2–4 个可达点。室内走走和整理归置至少启用一项。',
    '频率是原有权重的倍数，1 为原值。停用后不再自动抽取，手动安排仍然保留。',
-   '仅真实播放时计入观影，可顺延到片尾。群聊须另行授权。夜间睡眠遵循作息时钟。',
+   '短暂出门按自主作息低频触发，每人每天最多自动出门一次，可从今日足迹提前叫回。',
    '活动复用已有动作。共用活动的修改会作用于全部住户。'
   ][group];
  }
@@ -196,5 +288,5 @@ export function routinePanel(house){
  el('rh-exit').onclick=close;dialog.oncancel=close;
  el('rc-back').onclick=()=>custom.close();el('ri-back').onclick=()=>insert.close();
  el('life-rhythm').onclick=open;
- window.addEventListener('home:suspend',()=>{insert.close();custom.close();dialog.close()});
+ window.addEventListener('home:suspend',()=>{conflict.close();insert.close();custom.close();dialog.close()});
 }

@@ -2,10 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function metabolism(s,active,now=new Date(),nightAllowed=true){
+import {nightAt} from '../web/routine-config.mjs';
+export function metabolism(s,active,now=new Date(),nightAllowed=true,cfg){
  const t=now.getTime(),h=now.getHours();
  const dt=t-Date.parse(s.updatedAt),minutes=Number.isFinite(dt)?Math.min(15,Math.max(0,dt/60000)):1;
- const night=nightAllowed&&(h>=23||h<7);
+ const night=nightAllowed&&nightAt(cfg,h);
  const held=Date.parse(s.sleepHoldUntil)>t&&s.energy<75;
  const wake=Date.parse(s.wakeUntil)>t;
  const asleep=!wake&&(night||held);
@@ -24,9 +25,9 @@ export function companionClock(dir,plan){
  const file=path.join(dir,'vitals-v1.json');
  let s=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{energy:78,mood:72,sleep:'awake',updatedAt:new Date().toISOString()};
  let saved=0;
- return ()=>{
+ return (visiting=false)=>{
   const now=new Date();
-  metabolism(s,plan.current().active,now,false);
+  metabolism(s,plan.current().active,now,!visiting,plan.policy?.());
   if(now.getTime()-saved>=60000){
    fs.writeFileSync(file+'.tmp',JSON.stringify(s));fs.renameSync(file+'.tmp',file);saved=now.getTime();
   }

@@ -1,4 +1,5 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {readsBook} from './routine-items.mjs';
 import * as T from './vendor/three.mjs';
 
 // Short-lived handles on the live pose. Nothing here enters furniture,
@@ -8,9 +9,10 @@ const cream=0xffeed2,sage=0x7e998e,ink=0x615941,wood=0xae6843;
 export function propFor(p){
  if(!p||p.handset||!['sit','idle'].includes(p.motion))return '';
  if(p.kind==='cook'&&p.worktop)return 'mix';
+ if(p.kind==='sofa'&&readsBook(p))return 'book';
  if(/喝茶|饮茶|红茶/.test(p.label))return 'cup';
- if(p.kind==='meal')return 'bowl';
- if(p.kind==='desk'&&!/电脑|游戏|galgame/i.test(p.label)||/看书|读书|读小说|日记/.test(p.label))return 'book';
+ if(p.kind==='meal'&&!p.waitMeal)return 'bowl';
+ if(readsBook(p))return 'book';
  return '';
 }
 // Bake the pieces of each object into a single small vertex-colour mesh.

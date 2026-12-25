@@ -11,8 +11,8 @@ export const rooms=[
  {id:'bath',name:'卫生间',bounds:[7.275,0,10.98,4.08],base:'tile',hint:'北侧高窗，由公共区域进入'},
  {id:'utility',name:'盥洗室',bounds:[11.1,0,12.96,4.08],base:'tile',hint:'紧邻卫生间，独立开门'}
 ];
-export const finishes={oak:'浅橡木',walnut:'烟熏木',stone:'奶油洞石',tile:'雾灰瓷砖',parquet:'蜜色人字拼',terrazzo:'贝壳水磨石',marble:'雪纹大理石',cement:'暖灰微水泥'};
-export const wallFinishes={ivory:'象牙白灰泥',sage:'鼠尾草灰泥',clay:'陶土粉灰泥',limestone:'浅砂洞石',panel:'白橡木饰面',linen:'亚麻织纹'};
+export const finishes={liquid:'液态玻璃',oak:'浅橡木',walnut:'烟熏木',stone:'奶油洞石',tile:'雾灰瓷砖',parquet:'蜜色人字拼',terrazzo:'贝壳水磨石',marble:'雪纹大理石',cement:'暖灰微水泥'};
+export const wallFinishes={liquid:'液态玻璃',ivory:'象牙白灰泥',sage:'鼠尾草灰泥',clay:'陶土粉灰泥',limestone:'浅砂洞石',panel:'白橡木饰面',linen:'亚麻织纹'};
 export const defaultLook = () => ({
  version:3, windows:defaultWindows(), floors:Object.fromEntries(rooms.map(r=>[r.id,r.base])),
  wallFinishes:Object.fromEntries(rooms.map(r=>[r.id,'ivory']))

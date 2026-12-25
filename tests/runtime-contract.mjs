@@ -18,7 +18,7 @@ test('Life service contracts, location ownership, local midnight and bedtime que
   assert.equal(path.dirname(own),parent);assert(path.basename(own).startsWith('home-life-test-'));
   fs.rmSync(own,{recursive:true,force:true});
  });
- for(const file of ['life/index.ts','life/agenda.mjs','life/agenda-service.mjs','life/body-clock.mjs','life/rhythm.mjs','web/routine-config.mjs','life/home-social.mjs','web/routine-items.mjs']){
+ for(const file of ['life/index.ts','life/agenda.mjs','life/agenda-service.mjs','life/body-clock.mjs','life/rhythm.mjs','web/routine-config.mjs','life/home-social.mjs','web/routine-items.mjs','web/home-weather.mjs']){
   fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});
   fs.copyFileSync(new URL('../'+file,import.meta.url),path.join(root,file));
  }

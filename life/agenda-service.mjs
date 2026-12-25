@@ -3,7 +3,7 @@ import {markArrived,setClock} from '../web/routine-config.mjs';
 import {store,reconcile} from './rhythm.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import {openDay,drive,editAgenda,publicAgenda} from './agenda.mjs';
+import {openDay,drive,editAgenda,publicAgenda,refreshWindow} from './agenda.mjs';
 
 import {activityView} from '../web/routine-items.mjs';
 const capabilities=['desk','sofa','sleep','nap','cook','meal','wardrobe','tv','window','tidy','stroll','phoneRead','phoneBili','phoneChat','tvPick','wash','groom','bathroom','shoes','entryMirror','garden','terrace'];
@@ -44,8 +44,9 @@ export function agendaService(dir,role='primary',rhythm=store(dir),id='primary')
   delete v.beganAt;delete v.endsAt;
   p.revision++;save(p);
  }
- let pins=()=>null;
+ let locked=()=>false,pins=()=>null,conditions=()=>({});
  function advance(c,life){
+  if(locked())return current();
   const before=current(),p=structuredClone(before);
   const now=Date.now(),a=p.active;
   // Only a witnessed arrival starts the one server clock. Ignore client
@@ -58,7 +59,7 @@ export function agendaService(dir,role='primary',rhythm=store(dir),id='primary')
   const viewing=a?.kind==='tv'&&c.tv?.state==='playing';
   const ended=a?.kind==='tv'&&a.beganAt&&c.tv?.state==='ended';
   const completed=ended||finished&&!viewing?a.token:undefined;
-  let changed=drive(p,{...c,pins:pins(),completed},life,new Date(now),Math.random,role,policy())||started;
+  let changed=drive(p,{...c,...conditions(now),pins:pins(),completed},life,new Date(now),Math.random,role,policy())||started;
   if(c.fromHome){
    const known=[...new Set(c.available)].sort();
    if(JSON.stringify(known)!==JSON.stringify(p.homeAvailable)){p.homeAvailable=known;changed=true}
@@ -121,5 +122,11 @@ export function agendaService(dir,role='primary',rhythm=store(dir),id='primary')
   ctx.web.page(url,handle);
   ctx.web.api(url,handle);
  }
- return {rhythm,arrived,current,project,tick,route,advance,interrupt,manage(readPins){managed=true;if(readPins)pins=readPins}};
+ function weatherChanged(weather){
+  const p=current();
+  if(p.active?.kind!=='window')return;
+  const changed=structuredClone(p);
+  if(refreshWindow(changed,weather,role))save(changed);
+ }
+ return {policy,weatherChanged,environment(fn){conditions=fn},exclusive(fn){locked=fn},rhythm,arrived,current,project,tick,route,advance,interrupt,manage(readPins){managed=true;if(readPins)pins=readPins}};
 }

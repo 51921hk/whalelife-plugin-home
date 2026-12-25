@@ -75,7 +75,15 @@ export function circuitPanel(send,refresh,others=()=>[]){
   }
   return state;
  }
- return {evaluate,toggle,observation:()=>({lights:state,manual,lamps:mode.value,period:$('home-period').value}),resetTimer(){lastCheck=0},restore(value,serverNow=Date.now()){
+ function applyCommand(request){
+  if(mode.value!=='auto'){mode.value='auto';mode.dispatchEvent(new Event('change'))}
+  for(const [id,v] of Object.entries(request.manual)){
+   if(!zones.includes(id)||v.until<=Date.now())continue;
+   manual={...manual,[id]:v};send({type:'light',id,on:v.on});
+  }
+  lastCheck=0;refresh();
+ }
+ return {evaluate,toggle,applyCommand,observation:()=>({lights:state,manual,lamps:mode.value,period:$('home-period').value}),resetTimer(){lastCheck=0},restore(value,serverNow=Date.now()){
   const skew=Date.now()-serverNow;
   manual=Object.fromEntries(Object.entries(value||{}).map(([id,v])=>[id,{on:v.on,until:v.until+skew}]));
   lastCheck=0;

@@ -1,6 +1,6 @@
 id: home
 name: 家 · 同住者连接
 description: 仅接收已配对住户的会话请求，不启动房屋界面或生活调度
-version: 0.50.3
+version: 0.57.0
 apiVersion: 1.0.0
 depends: [web, sessions, personas, tools]

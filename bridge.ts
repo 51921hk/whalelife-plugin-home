@@ -64,7 +64,9 @@ export function createBridge(ctx:Context,current:()=>any=()=>null){
   const name=personas.find(p=>p.id===persona)?.name,room=sessions.find(p=>p.id===sessionId)?.name;
   const ok=!!(room&&name&&sessionId!==await ctx.sessions.current());
   const message=ok?'在线 · '+name+' · '+(s.session?room:'当前主会话'):'已连接，请重新选择同住者的人格和独立会话';
-  return {view:{online:ok,message,personas,sessions,current},send:async(text:string,action:string,transient=false)=>{
+  return {view:{online:ok,message,personas,sessions,current},
+   chat:(cmd:any)=>call(s,pair.key,{op:'dialogue',sessionId,persona,follow:!s.session,cmd},signal),
+   send:async(text:string,action:string,transient=false)=>{
    signal.throwIfAborted();
    if(!ok||sessionId===await ctx.sessions.current())return {skipped:true,offline:true};
    return call(s,pair.key,{op:'say',sessionId,persona,follow:!s.session,text,action,transient},signal);
@@ -161,23 +163,53 @@ export function createBridge(ctx:Context,current:()=>any=()=>null){
  });
  let next:any,sending=false;
  // A single replaceable observation, independent of chat quotas / dialogue.
- async function publish(snapshot:any){
-  next=snapshot;
-  if(sending)return;
+ let daily:any;
+ function publish(snapshot:any){
+  // A superseded observation is acknowledged only when its replacement
+  // reaches the peer, not when the newer update first enters the queue.
+  if(next){next.snapshot=snapshot;return next.delivered}
+  let finish!:()=>void;
+  const delivered=new Promise<void>(resolve=>{finish=resolve});
+  next={snapshot,resolve:finish,delivered};
+  if(!sending)void flushPresence();
+  return delivered;
+ }
+ async function flushPresence(){
   sending=true;
+  let sendingNow:any;
   try{
    while(next&&!ctx.signal.aborted){
-    const sample=next;next=null;
+    sendingNow=next;next=null;
+    const sample=sendingNow.snapshot;
+    try{
+    if(!sample)continue;
     const s=await load();if(!s.enabled)continue;
     const pair:any=await ctx.config.read(linkFile);
     if(pair?.role!=='sender'||!/^[a-f0-9]{64}$/.test(pair.key)||!pair.persona||s.persona&&s.persona!==pair.persona)continue;
     const signal=AbortSignal.any([ctx.signal,generation.signal,AbortSignal.timeout(3600)]);
     if(sample.boundPersona&&sample.boundPersona!==pair.persona)continue;
     const clockZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await call(s,pair.key,{op:'presence',persona:pair.persona,snapshot:sample,clockZone},signal);
+    const response=await call(s,pair.key,{op:'presence',persona:pair.persona,snapshot:sample,clockZone},signal);
+    sendingNow.resolve();
+    const req=response?.request;
+    if(daily&&req?.id&&req.deadline>Date.now()&&!signal.aborted){
+     const result=await daily(req.request,req.deadline,signal);
+     await call(s,pair.key,{op:'daily-result',persona:pair.persona,id:req.id,result},signal);
+    }
+    }catch{/* A failed heartbeat must not drop a queued weather update. */}
+    finally{sendingNow.resolve()}
    }
-  }catch{/* Independent instance offline. Next heartbeat refreshes the observation. */}
-  finally{sending=false}
+  }finally{sending=false;if(ctx.signal.aborted){next?.resolve();next=null}}
  }
- return {publish,guest:(text:string,action:string,signal:AbortSignal,transient=false)=>run({op:'watch',text,action,transient},signal)};
+ async function dialogue(cmd:any,request:AbortSignal){
+  const signal=AbortSignal.any([request,generation.signal,ctx.signal,AbortSignal.timeout(8000)]);
+  const s=await load();
+  if(!s.enabled)return {error:'请先在设置中连接同住者的 WhaleLife'};
+  const remote=await inspect(s,signal);
+  if(!remote.view.online)return {error:remote.view.message};
+  const result=await remote.chat(cmd);
+  signal.throwIfAborted();
+  return result?.key||result?.changed||result?.error?result:{error:'同住者端需升级「家」连接插件'};
+ }
+ return {publish,dialogue,onDaily(fn:any){daily=fn},guest:(text:string,action:string,signal:AbortSignal,transient=false)=>run({op:'watch',text,action,transient},signal)};
 }

@@ -585,3 +585,23 @@ html:not([data-home-state=sleeping]) .home-park,html[data-home-state=sleeping] .
  #rh-tabs{gap:10px}
  .rh-label>span:last-child{padding:0}
 }
+
+#rh-resolve{width:min(448px,94vw);padding:24px}
+#rh-resolve h2{font-size:19px;margin:5px 0 14px}
+#rh-resolve p{font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+#rh-resolve small{color:var(--muted)}
+#rh-resolve>div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px}
+#rh-resolve button{min-height:38px}
+
+/* Seating actions stay separate from the editor controls. */
+#seat-actions:not([hidden]){display:grid;gap:5px;padding-top:4px;max-width:215px}
+#seat-actions button{font:inherit;font-size:13px;font-weight:600;color:#245a50;background:#e2f2ea;border:1px solid #82aa9b75;border-radius:12px;padding:8px 14px}
+#seat-actions button:first-child{background:#28675d;color:#fff}
+#seat-actions button:hover,#seat-actions button:focus-visible{filter:brightness(1.1);outline:2px solid #80c2b0}
+#seat-feedback{font-size:12px;line-height:1.5;color:#8c4631;white-space:normal}
+#seat-feedback:empty,#command-feedback:empty,#plan-position:empty{display:none}
+.where #plan-position{font-variant-numeric:tabular-nums;font-size:12px}
+.where #command-feedback{font-weight:600;color:#245a50}
+#closet-list li.selectable{cursor:pointer;transition:background .15s,border-color .15s}
+#closet-list li.selectable:is(:hover,:focus-within){border-color:#327d72;background:#eff7ee}
+#closet-list li.selectable button{min-width:76px;padding:6px 12px;background:#2c695e;color:white;border-color:transparent;border-radius:14px}

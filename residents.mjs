@@ -1,13 +1,19 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {mayAdvance,separateSeats,waiting,yieldRoute,visitRoute} from './resident-safety.mjs';
+import {createWeather,nearbyChoices,createCompany} from './companionship.mjs';
+import {weatherInfo} from './web/home-weather.mjs';
+import {homeLinks} from './home-links.mjs';
+import {navigator} from './web/resident-nav.mjs';
+import {planPassage} from './web/passage.mjs';
+import {distance,sweptDistance} from './web/roommates.mjs';
+import {mayAdvance,separateSeats,waiting,yieldRoute,visitRoute,restoreSofaContact} from './resident-safety.mjs';
 import {owner,locker,effectiveLook} from './web/closet-rules.mjs';
 import {defaultWindows} from './web/house.mjs';
 import {windowTarget} from './web/resident-agenda.mjs';
 import {publicAgenda} from './life/agenda.mjs';
 import {body,reply,registerHomeNow,stateLine} from './bridge-peer.ts';
 import {describe,duration,television,capture,clean,manualQuietSeconds,manualDeadline,novelTitle,chapterStrip,readingAge} from './web/home-state.mjs';
-import {activityView,itemPlan,names} from './web/routine-items.mjs';
-import {itinerary,follow} from './web/resident.mjs';
+import {activityView,itemPlan,names,syncActivity} from './web/routine-items.mjs';
+import {itinerary,follow,onSharedSofa} from './web/resident.mjs';
 import {closets,desired,cabinetStop} from './web/wardrobe.mjs';
 import {reserve,physical,present,slot} from './web/roommates.mjs';
 import {activityPresence,houseCapabilities} from './web/resident-agenda.mjs';
@@ -111,11 +117,17 @@ export function refreshActors(actors,from,to){
  if(!from)return;
  actors.forEach((a,i)=>{
   if(residentKey(from,i)===residentKey(to,i))return;
-  Object.assign(a,{trip:null,token:null,pose:null,manual:0,arrived:0,moveAt:0,appearance:null,pending:null,wait:0,stuck:0,detours:0,visit:null});
+  Object.assign(a,{trip:null,token:null,pose:null,manual:0,arrived:0,moveAt:0,appearance:null,pending:null,wait:0,stuck:0,detours:0,visit:null,control:null,reset:null,protected:false});
   a.retry.clear();
  });
 }
 export function createResidents(ctx,life,guest,bridge,layoutOf){
+ // Invalidate the visible chat on new web messages only. No message content
+ // is attached to scene updates, checkpoints or the paired presence channel.
+ let webRevision=0;
+ const webChanged=e=>{if(e?.channel==='web'&&!e.origin?.plugin&&!e.transient)webRevision++};
+ ctx.on?.('channel/message',webChanged);
+ ctx.on?.('channel/reply',webChanged);
  const jobs=[life.agenda,guest.plan],actors=roles.map(()=>({retry:new Map()}));
  jobs.forEach((job,i)=>job.manage?.(()=>guest.look?.(!!i)));
  let stamp=0,lease=null,generation=0,prefs=settings({},0),views=[],media=television(),layout,cfg,objects,cabinets,caps;
@@ -123,6 +135,34 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
  let nextRefresh=0,checkpoint=0,signature='',pushAt=0,pushKey='',line='',lastRead=0,s=null,disposed=false;
  let writes=Promise.resolve(),queue=Promise.resolve();
  const serialize=fn=>{const result=queue.then(fn);queue=result.catch(e=>{ctx.logger?.warn?.('家 · 住户同步暂缓 '+e.message)});return result};
+ const weather=createWeather(ctx,serialize,now=>{
+  const climate=forecast(now);
+  if(!views[1]||views.every(v=>v?.weather===climate.weather))return;
+  for(const v of views)if(v)Object.assign(v,climate);
+  for(const job of jobs)job.weatherChanged?.(climate.weather);
+  // Do not run the movement, occupancy, outing or diary clocks to change the sky.
+  return publishPeer(now,views,actors.map(a=>a.pose));
+ });
+ function forecast(now){
+  const sky=weather.read(now).weather;
+  return {weather:sky,weatherLabel:weatherInfo[sky]};
+ }
+ let meeting=null;
+ const encounters=()=>jobs.every(j=>j.policy?.()?.encounters!==false);
+ jobs.forEach((job,i)=>job.environment?.(now=>{
+  let tested=false,pair;
+  return {weather:weather.read(now).weather,company(){
+   if(!tested&&objects){
+    pair=nearbyChoices(i,actors,objects,windows,encounters());
+    if(pair?.dining){
+     const chef=jobs[1-i].current();
+     pair.dining=chef.active?.kind==='meal'&&(chef.active.afterCook||chef.recent?.at(-1)==='cook')&&!actors[1-i].control;
+    }
+    tested=true;
+   }
+   return pair;
+  }};
+ }));
  function frame(i,now){
   const p=views[i];
   if(!p||now-p.updatedAt>18000)return null;
@@ -138,7 +178,10 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   cabinets[1][0]=objects.find(o=>/衣柜|衣橱/.test(o.name)&&roomAt(o.x,o.z)==='guest')||cabinets[1][0];
   caps=cabinets.map((c,i)=>houseCapabilities(room,c,windows,objects).available
    .filter(k=>!['tv','tvPick','phoneChat'].includes(k)));
-  for(const a of actors){a.trip=null;a.pose=null;a.token=null;a.retry.clear()}
+  for(const a of actors){
+   if(a.control?.kind!=='outing'){if(a.control)a.reset='layout-'+room.revision;a.control=null;a.trip=null;a.pose=null;a.token=null}
+   a.retry.clear()
+  }
  }
  async function refresh(now,force=false){
   if(!force&&now<nextRefresh)return;
@@ -161,6 +204,19 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   if(p.worktop&&!p.worktop.name)p.worktop.name=objects.find(o=>o.id===p.worktop.id)?.name;
   return p;
  }
+ const tag=v=>[v.weather,v.kind,v.action,v.roomId,v.place,v.motion,v.content,v.appearance,v.outfit,v.shoes,v.lights,v.others,v.channel,v.startedAt,v.endsAt];
+ let latestPresence=0;
+ function publishPeer(now,next,poses){
+  const selected=guest.selected?.(true),look=guest.look?.(true);
+  const key=JSON.stringify([tag(next[1]),next[1].position,next[1].destination,selected?.id,selected?.name,selected?.persona,look?.outfit?.name,look?.shoe?.name]);
+  if(key!==pushKey||now>=pushAt){
+   pushKey=key;pushAt=now+6000;
+   const turns=next[1]?.kind==='phoneRead'?chapterStrip(poses[1].activityToken,next[1].startedAt,now):undefined;
+   // Multiple weather writes can share a millisecond. The receiver strictly orders updates.
+   latestPresence=Math.max(latestPresence+1,now);
+   return bridge.publish(next[1]?{...next[1],updatedAt:latestPresence,boundPersona:selected?.persona,turns}:null);
+  }
+ }
  function emit(now,online,d={}){
   const poses=actors.map(a=>a.pose),phase=periodOf(homeHour(prefs.period,new Date(now)));
   const lights=online&&d.lights?d.lights:resolveZones(prefs.lamps,phase,occupancy(poses),false,prefs.manual,now);
@@ -179,27 +235,27 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
     :offlineView(state,actors[i],model,look,cfg,!!i,views[i]);
   });
   if(next[0].roomId!=='away'&&next[0].roomId===next[1].roomId)next.forEach((v,i)=>v.others=[roles[1-i]]);
+  const climate=forecast(now);
+  for(const v of next)Object.assign(v,climate);
+  next.forEach((v,i)=>links.observe(i,v,now,i?guest.vitals?.(cfg.mode==='visit')?.mood:s?.mood));
+  meeting=interact(poses,next,now,!d.editing&&!actors.some(a=>a.protected||a.manual>now||a.control?.phase==='approach'||a.control?.kind==='outing'||a.visit)&&
+    cfg.visit!=='leaving'&&cfg.visit!=='arriving'&&encounters());
+  links.book.save();
   views=next;
   const prompt=stateLine(next[0]);
   if(prompt!==line){life.write(prompt);line=prompt}
-  const tag=v=>[v.kind,v.roomId,v.place,v.motion,v.content,v.appearance,v.outfit,v.shoes,v.lights,v.others,v.channel,v.startedAt,v.endsAt];
-  const selected=guest.selected?.(true),look=guest.look?.(true);
-  const key=JSON.stringify([tag(next[1]),selected?.id,selected?.name,selected?.persona,look?.outfit?.name,look?.shoe?.name]);
-  if(key!==pushKey||now>=pushAt){
-   pushKey=key;pushAt=now+6000;
-   const turns=next[1]?.kind==='phoneRead'?chapterStrip(poses[1].activityToken,next[1].startedAt,now):undefined;
-   bridge.publish(next[1]?{...next[1],boundPersona:selected?.persona,turns}:null);
-  }
-  const changed=JSON.stringify([next.map(tag),prefs,actors.map(a=>[a.token,a.pending])]);
+  publishPeer(now,next,poses);
+  const changed=JSON.stringify([next.map(tag),prefs,actors.map(a=>[a.token,a.pending,a.control?.id,a.control?.phase,a.control?.until]),links.pending()?.id]);
   if(signature===changed&&now<checkpoint)return;
-  signature=changed;checkpoint=now+60000;
-  const record={version:1,revision:layout.revision,cfg:cfg.revision,views,prefs,actors:actors.map((a,i)=>({identity:residentKey(cfg,i),appearance:a.appearance,pending:a.pending,pose:capture(a.pose),token:a.token,arrived:a.arrived,manual:a.manual,moveAt:a.moveAt}))};
+  signature=changed;checkpoint=now+(actors.some(a=>a.control&&!['stay','outside'].includes(a.control.phase))?4000:60000);
+  const record={version:1,light:links.pending(),revision:layout.revision,cfg:cfg.revision,views,prefs,actors:actors.map((a,i)=>({identity:residentKey(cfg,i),control:a.control,appearance:a.appearance,pending:a.pending,pose:capture(a.pose),token:a.token,arrived:a.arrived,manual:a.manual,moveAt:a.moveAt}))};
   writes=writes.then(()=>ctx.config.save(file,record)).catch(()=>{signature='';ctx.logger?.warn?.('家 · 住户快照写入失败，将重试')});
  }
  function route(i,a,action,now){
   const peer=actors[1-i],other=[peer.pose,peer.trip?.legs.at(-1)?.target].filter(present);
   const current=a.pose,closet=cabinets[i],presence=activityPresence(action,i?{bedroom:'guest'}:s);
   const subset=i&&action.kind==='desk'?objects.filter(o=>roomAt(o.x,o.z)==='guest'):objects;
+  if(action.kind==='move')Object.assign(presence,{activity:'',location:action.room.name,sleep:'awake'});
   let goal=activityTarget(presence,subset);
   if(goal.kind==='window')windowTarget(goal,windows,i===1);
   goal.dwell=action.duration;
@@ -210,17 +266,21 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   }
   if(goal.kind==='shoes')goal.wearPlan=plan;
   if(['meal','desk','bed','sofa'].includes(goal.kind)&&!goal.support&&action.kind!=='phoneRead')return;
+  if(action.kind==='move'&&goal.room==='bath'&&other.some(p=>slot(p)==='private:bath'||roomAt(physical(p).x,physical(p).z)==='bath')){
+   goal={x:10.9,z:5.35,room:'dining',pose:'idle',kind:'blocked',place:'',yaw:Math.PI,label:'在门外等卫生间',queue:true};
+  }
   if(i||cfg.mode==='home'||cfg.visit!=='away')goal=reserve(i?'companion':'primary',goal,presence,objects,other);
-  if(!goal||goal.blocked||slot(goal)&&other.some(p=>slot(p)===slot(goal)))return;
+  if(!goal||goal.blocked||action.kind==='move'&&!goal.queue&&goal.room!==action.room.id||slot(goal)&&other.some(p=>slot(p)===slot(goal)))return;
   let want=i?{...(current?.wear||{shoe:cfg.shoe,outfit:cfg.outfit})}:desired(presence,goal);
   if(action.kind==='wardrobe')want={...(current?.wear||want),...(plan?.action==='wear'?{outfit:plan.item}:{})};
-  if(action.kind==='sleep')want={outfit:10,shoe:-1};
+  if((action.kind==='move'||action.explicit)&&current?.wear)want={...current.wear};
+  else if(action.kind==='sleep')want={outfit:10,shoe:-1};
   else if(i&&want.outfit===10)want.outfit=cfg.outfit;
   const seat=other.find(v=>separateSeats(goal,v));
   const avoid=seat?{...seat,radius:.81}:present(peer.pose)?{...physical(peer.pose),radius:.95}:null;
   const path=avoidance=>itinerary(current,goal,objects,closet,want,i?.80:.84,!i,avoidance,i?cfg.scale:cfg.primaryScale||1);
   let legs=path(avoid);
-  if(avoid&&(!legs.length||legs.some(l=>l.target.blocked)))legs=path(null);
+  if(avoid&&!onSharedSofa(current)&&(!legs.length||legs.some(l=>l.target.blocked)))legs=path(null);
   if(!legs.length||legs.some(l=>l.target.blocked))return;
   return {legs,began:now/1000};
  }
@@ -233,27 +293,79 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   // Prefer the actual standing anchor when releasing an occupied seat.
   const p=a.pose,stand=p?.support&&p.stand;
   const anchor=stand&&mayAdvance(p,stand,actors[1-i].pose)?{...stand,wear:p.wear}:p;
-  a.pose=waiting(anchor||fallback,wear);
+  // No safe egress yet. Keep the contact and its reservation for replanning;
+  // an idle pose at the seat coordinates would be inside the obstacle.
+  a.pose=onSharedSofa(p)?{...waiting(p,wear),support:p.support,sharedSeat:p.sharedSeat,
+   stand:p.stand,pose:'sit',motion:'sit',transfer:1}:waiting(anchor||fallback,wear);
   clearTrip(a);
   if(kind!=='sleep')a.retry.set(kind,now+30000);
   a.token=null;a.detours=0;
  }
- // A wait never reports the former walking target. Replan around a stationary
- // seat; when two paths oppose each other, the companion clears the corridor.
+ // Carry the two original clocks through a narrow crossing together.
+ // A 1.5 s polling interval can exceed an entire doorway. Check the swept
+ // contacts at intermediate samples before committing either endpoint.
+ function crossing(now){
+  const [a,b]=actors;
+  if(!a.trip||!b.trip||!present(a.pose)||!present(b.pose)||distance(physical(a.pose),physical(b.pose))>5)return;
+  if(actors.some(a=>a.trip.detour||!a.trip.began||a.control?.phase==='stay'))return;
+  const pair=actors.map((a,i)=>({pose:a.pose,trip:a.trip,elapsed:a.sampled||0,
+   scale:i?cfg.scale:cfg.primaryScale||1,extend(seconds){if(a.manual>now)a.manual+=seconds*1000}}));
+  if(pair.every(p=>p.elapsed>=timeOf(p.trip.legs)))return;
+  const delta=pair.map(p=>Math.max(0,now/1000-p.trip.began-p.elapsed));
+  if(Math.max(...delta)>2||Math.max(...delta)<.01)return;
+  planPassage(navigator(objects),pair,follow,.81);
+  const n=Math.ceil(Math.max(...delta)/.12);
+  for(let k=0;k<n;k++){
+   const [u,v]=pair.map((p,i)=>follow(p.trip,p.trip.began+p.elapsed+delta[i]/n));
+   const x=physical(pair[0].pose),y=physical(pair[1].pose);
+   const gap=distance(x,y);
+   if(sweptDistance(x,physical(u),y,physical(v))<Math.min(.8,gap-1e-7)||distance(physical(u),physical(v))<.566)break;
+   pair[0].pose=u;pair[1].pose=v;
+   for(const [i,p] of pair.entries())p.elapsed+=delta[i]/n;
+  }
+  for(const [i,p] of pair.entries()){
+   const a=actors[i];
+   if(p.elapsed>(a.sampled||0)+.0001){
+    a.pose=p.pose;a.sampled=p.elapsed;a.wait=0;a.stuck=0;
+   }
+  }
+ }
  function stepTrip(i,a,action,now){
   const peer=actors[1-i],trip=a.trip;
   const p=follow(trip,now/1000);
   const elapsed=now/1000-trip.began;
-  const quiet=a.pose&&p.motion==='walk'&&Math.hypot(p.x-a.pose.x,p.z-a.pose.z)<.001;
+  // A pivot at the shoe rack has zero translation but a changing heading.
+  // Time only genuine stalls; a chat poll must never count as another tick.
+  const yawDelta=(p.yaw||0)-(a.pose?.yaw||0);
+  const quiet=a.pose&&p.motion==='walk'&&Math.hypot(p.x-a.pose.x,p.z-a.pose.z)<.001&&
+   Math.abs(Math.atan2(Math.sin(yawDelta),Math.cos(yawDelta)))<.001;
   if(!quiet)a.stuck=0;
-  else if(elapsed>(a.sampled||0)+.2)a.stuck=(a.stuck||0)+1;
+  else a.stuck=(a.stuck||0)+Math.max(0,Math.min(1.5,elapsed-(a.sampled||0)))/1.5;
   if(a.stuck>=5||!mayAdvance(a.pose,p,peer.pose)){
    const delta=elapsed-(a.sampled||0);
    trip.began=now/1000-(a.sampled||0);
    if(a.pose&&!a.pose.support)a.pose=waiting(a.pose);
    if(delta<.1&&a.lastWait&&now-a.lastWait<900)return false;
    a.lastWait=now;
-   if((a.wait=(a.wait||0)+1)<(i?3:5)&&a.stuck<5)return false;
+   a.wait=(a.wait||0)+1;
+   if(a.wait===2&&still(peer.pose)&&!peer.pose.blocked&&!peer.pose.yielding&&!a.pose?.support){
+    const original=a.control?.request||action;
+    if(original.token&&!['stroll','garden'].includes(original.kind)){
+     const alternative=route(i,a,original,now);
+     if(alternative&&!alternative.legs.at(-1).target.queue){
+      a.trip=alternative;a.sampled=0;
+      if(a.control){a.control.legs=a.trip.legs;a.control.elapsed=0}
+      return false;
+     }
+    }
+   }
+   if(a.control)return false; // The ticket owner enforces the deadline.
+   if(action.event){
+    // Congestion is not cancellation. Keep the actual instruction, its
+    // reservation and accumulated progress while the peer clears the aisle.
+    if(a.wait<80)return false;
+   }
+   if(a.wait<(i?3:5)&&a.stuck<5)return false;
    const detours=(a.detours||0)+1;
    clearTrip(a);
    a.detours=detours;
@@ -275,6 +387,20 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   const a=actors[1];clearTrip(a);a.visit=null;a.token=null;a.manual=0;
   if(cfg.visit==='away')a.pose=null;
  }
+ function door(i,visit,now){
+  const a=actors[i],scale=i?cfg.scale:cfg.primaryScale||1;
+  const plan=(from,goal,next)=>{
+   const peer=actors[1-i].pose;
+   const path=avoid=>itinerary(from,goal,objects,cabinets[i],next,i?.8:.84,false,avoid,scale);
+   let legs=present(peer)&&path({...physical(peer),radius:.84});
+   if(present(peer)&&onSharedSofa(from)&&(!legs.length||legs.some(l=>l.target.blocked)))return;
+   if(!legs?.length||legs.some(l=>l.target.blocked))legs=path(null);
+   if(legs.length&&!legs.some(l=>l.target.blocked))return legs;
+  };
+  const legs=visitRoute({...cfg,scale,visit,exterior:cfg.exterior||2},a.pose,cabinets[i],plan);
+  if(legs&&visit==='leaving')legs.at(-1).target.label='出门';
+  return legs&&{legs,began:now/1000};
+ }
  async function visit(a,now){
   const mode=cfg.visit;
   if(a.visit!==mode){clearTrip(a);a.token=null;a.visit=mode;a.manual=0}
@@ -283,6 +409,7 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
     const route=avoid=>itinerary(from,goal,objects,cabinets[1],next,.8,false,avoid,cfg.scale);
     const peer=actors[0].pose;
     let legs=present(peer)&&route({...physical(peer),radius:.84});
+    if(present(peer)&&onSharedSofa(from)&&(!legs.length||legs.some(l=>l.target.blocked)))return;
     if(!legs?.length||legs.some(l=>l.target.blocked))legs=route(null);
     if(legs.length&&!legs.some(l=>l.target.blocked))return legs;
    };
@@ -294,6 +421,7 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
  }
  async function advance(i,now){
   const a=actors[i],plan=jobs[i];
+  if(a.control&&links.tick(i,now))return;
   const visiting=i&&cfg.mode==='visit';
   if(visiting){
    if(cfg.visit==='away'){
@@ -338,7 +466,9 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
    plan.interrupt?.(now);a.moveAt=move.moveAt;
    const target=activityTarget({activity:'',location:move.location,sleep:'awake'},objects);
    const outfit=a.pose?.wear||desired(s,target);
-   const legs=itinerary(a.pose,target,objects,cabinets[0],outfit,.84,false);
+   const peer=actors[1].pose;
+   const avoid=onSharedSofa(a.pose)&&present(peer)?{...physical(peer),radius:.95}:null;
+   const legs=itinerary(a.pose,target,objects,cabinets[0],outfit,.84,false,avoid);
    if(legs.length&&!legs.at(-1).target.blocked){
     a.trip={legs,began:now/1000};a.pose=follow(a.trip,now/1000);a.manual=now+1000*(timeOf(legs)+manualQuietSeconds);a.token=null;a.arrived=0;
     return;
@@ -355,11 +485,28 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   const same=a.token===action.token&&!a.manual;
   if(a.manual&&a.pose){a.pose={...a.pose,watchTV:false,handset:null}}
   a.manual=0;
-  if(!same){clearTrip(a);a.detours=0}
+  if(same){
+   syncActivity(a.pose,action);syncActivity(a.trip?.legs.at(-1)?.target,action);
+   if(action.beganAt)a.arrived=action.beganAt;
+  }else{clearTrip(a);a.detours=0}
   if(!same||!a.trip){
    const keep=same&&still(a.pose)&&a.arrived&&!a.pose.watchTV;
    const trip=keep?seated(a.pose):route(i,a,action,now);
-   if(!trip){stop(a,i,now,action.kind);return}
+   if(!trip){
+    // A busy destination can reject the first reservation before the
+    // two routes even meet. Allow its owner to leave without putting
+    // the due event back into the free-activity lottery.
+    if(action.event&&present(actors[1-i].pose)){
+     if(a.awaitSlot?.token!==action.token)a.awaitSlot={token:action.token,since:now};
+     if(now-a.awaitSlot.since<120000){
+      a.token=action.token;
+      if(a.pose&&!a.pose.support)a.pose=waiting(a.pose);
+      return;
+     }
+    }
+    stop(a,i,now,action.kind);return;
+   }
+   a.awaitSlot=null;
    if(keep)trip.began=action.kind==='phoneRead'&&action.beganAt?action.beganAt/1000:now/1000-(a.pose.age||0);
    else a.arrived=0;
    a.trip=trip;a.sampled=0;a.token=action.token;
@@ -372,41 +519,49 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
  async function background(now){
   if(disposed||ctx.signal.aborted)return;
   if(lease&&now<lease.until)return;
-  lease=null;
+  lease=null;links.offline();
   await refresh(now);
   // Media intent is persisted separately by the room/player. No live witness
   // means no advance of the playback clock, even if a URL is still selected.
   if(media.state==='playing'||media.state==='waiting')media={...media,state:'paused'};
   if(!layout.room?.tv&&!media.title)media=television();
   if(lastRead+5000<=now||!s){s=life.load();lastRead=now}
+  crossing(now);
   await advance(0,now);await advance(1,now);
   emit(now,false);
  }
  function handoff(i,now){
   const a=actors[i],active=activityView(jobs[i].current().active);
-  if(!a.trip||a.trip.detour||a.wait||a.visit||!a.pose||!a.manual&&a.token!==active?.token)return null;
+  if(a.control||!a.trip||a.trip.detour||a.wait||a.visit||!a.pose||!a.manual&&a.token!==active?.token)return null;
   return {active,agenda:publicAgenda(jobs[i].current()),manual:Math.max(0,(a.manual-now)/1000),manualUntil:a.manual||0,arrived:a.arrived?Math.max(0,(now-a.arrived)/1000):null,
    legs:a.trip.legs,elapsed:Math.max(0,now/1000-a.trip.began)};
  }
  async function command(d,now){
+  const occupied=!!lease&&now<lease.until;
+  if(d.op==='probe')return {occupied};
   if(d.op==='enter'){
    if(typeof d.id!=='string'||!Number.isSafeInteger(d.seq)||!Number.isFinite(d.stamp)||d.stamp<stamp-3000)return {expired:true};
+   // Browser locks do not span profiles. Entering a busy home is passive unless
+   // the user explicitly requests a transfer. An old page cannot renew by racing enter.
+   if(occupied&&d.takeover!==true&&(lease.id!==d.id||d.owner!==lease.owner||d.seq<=lease.seq))
+    return {occupied:true,standby:true};
    stamp=d.stamp;
    await refresh(now,true);
    lease=null;
    await background(now);
    lease={owner:++generation,id:d.id,seq:d.seq,until:now+6500};
-   return {owner:generation,revision:layout.revision,main:handoff(0,now),guest:handoff(1,now)};
+   return {...links.packet(now,true),...extras(now),owner:generation,revision:layout.revision,main:handoff(0,now),guest:handoff(1,now)};
   }
   if(!lease||lease.id!==d.id||lease.owner!==d.owner||!Number.isSafeInteger(d.seq)||d.seq<=lease.seq)return {expired:true};
   if(!['sample','leave'].includes(d.op))throw Error('未知的场景请求');
   lease.seq=d.seq;lease.until=now+5000;
   if(Number.isSafeInteger(d.revision)&&d.revision!==layout.revision)await refresh(now,true);
   if(d.op==='leave'&&!d.primary){lease=null;await background(now);return {ok:true}}
-  prefs=settings(d,now);media=television({...d.media,time:d.media?.seconds});
+  prefs=settings(d,now);links.reconcile(d,prefs,now);media=television({...d.media,time:d.media?.seconds});
   for(const [i,id] of roles.entries()){
    const a=actors[i],p=poseOf(d[id]),token=i?d.guestToken:d.token;
    pendingLayers(a,p,guest.look?.(!!i));
+   if(links.accept(i,d,p,now))continue;
    const hold=i?d.guestHold:d.hold;
    if(hold||i&&!p)jobs[i].interrupt?.(now);
    const settled=!hold&&(i?d.guestArrived:d.arrived)&&token&&token===jobs[i].current().active?.token&&still(p)&&(!p.habit||p.habitKind)&&!p.blocked;
@@ -427,23 +582,41 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
    return {ok:true};
   }
   emit(now,true,d);
-  if(d.primary?.handset!=='phoneRead'&&d.companion?.handset!=='phoneRead')return {ok:true};
-  const readers=jobs.map(job=>{
+  // Reuse the acknowledged scene sample. No extra polling or renderer tick.
+  const live=d.live===true?{webRevision,live:views.map(v=>({
+   room:v.room,place:v.place,position:v.position,destination:v.destination,kind:v.kind,
+   action:v.action,content:v.content,startedAt:v.startedAt,updatedAt:v.updatedAt
+  }))}:{};
+  if(d.primary?.handset!=='phoneRead'&&d.companion?.handset!=='phoneRead')return {ok:true,...live,...links.packet(now),...extras(now)};
+  const readers=jobs.map((job,i)=>{
+   const c=actors[i].control;
+   if(c?.kind==='phoneRead'&&c.arrived)return {kind:c.kind,token:actors[i].pose.activityToken,beganAt:c.arrived};
    const a=job.current().active;
    return a?.kind==='phoneRead'&&a.beganAt?{kind:a.kind,token:a.token,beganAt:a.beganAt}:null;
   });
-  return {ok:true,readers};
+  return {ok:true,readers,...live,...links.packet(now),...extras(now)};
  }
+ const links=homeLinks(ctx,{actors,jobs,guest,bridge,route,door,clearTrip,stepTrip,seated,serialize,background,emit,
+  environment:()=>({cfg,caps,media,prefs,online:!!lease}),sky:now=>weather.read(now).weather});
+ const interact=createCompany(links.book);
+ const extras=now=>({climate:weather.read(now),meeting});
  const ready=serialize(async()=>{
+  await weather.init();
   const now=Date.now(),old=await ctx.config.read(file);
   await refresh(now,true);
+  await links.book.init(now);
   if(layout.room?.lights)prefs=settings({manual:layout.room.lights},now);
   if(old?.version===1&&old.revision===layout.revision&&old.views?.length===2&&old.actors?.length===2){
-   views=old.views;prefs=settings({...old.prefs,manual:layout.room?.lights||old.prefs?.manual},now);
+   views=old.views;links.restore(old.light);prefs=settings({...old.prefs,manual:old.light?.manual||layout.room?.lights||old.prefs?.manual},now);
    for(const [i,a] of actors.entries()){
     const v=old.actors[i];
     if(v.identity?v.identity!==residentKey(cfg,i):i&&cfg.revision!==old.cfg)continue;
-    Object.assign(a,{...v,manual:v.manual?manualDeadline(v.manual,now):0,pose:poseOf(v.pose)});
+    if(v.control?.legs?.length){
+     a.sampled=v.control.elapsed;
+     a.trip={legs:v.control.legs,began:now/1000-v.control.elapsed};
+    }
+    const pose=restoreSofaContact(poseOf(v.pose),roles[i],objects);
+    Object.assign(a,{...v,manual:v.manual?manualDeadline(v.manual,now):0,pose});
    }
   }
   await background(now);
@@ -476,5 +649,5 @@ export function createResidents(ctx,life,guest,bridge,layoutOf){
   timer.unref?.();
   return ()=>{disposed=true;clearInterval(timer);lease=null};
  });
- return {ready,read,command:d=>serialize(()=>command(d,Date.now())),idle:()=>writes};
+ return {ready,read,command:d=>serialize(()=>command(d,Date.now())),idle:()=>Promise.all([writes,links.book.save()])};
 }

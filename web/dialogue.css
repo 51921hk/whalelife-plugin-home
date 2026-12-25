@@ -1,0 +1,70 @@
+/*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+.studio-shell #dialogue-open{
+ pointer-events:auto;background:var(--accent);color:var(--paper);display:inline-flex;align-items:center;gap:5px;
+ font-size:12px;border:1px solid transparent;padding:4px 10px;border-radius:18px;line-height:1.4;
+}
+.studio-shell #dialogue-open:hover{filter:brightness(1.08)}
+#dialogue-open svg,#home-chat svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.8;flex:none}
+.studio-shell #home-chat{
+ --shade:rgba(246,251,248,.965);--me:#126c63;--leaf:#c4ebe0;--muted-live:#51746d;
+ position:absolute;bottom:calc(58px + var(--edge));right:calc(44px + var(--edge));
+ width:min(352px,calc(100% - 64px - var(--edge)));height:min(535px,calc(100% - 156px));
+ z-index:7;display:flex;flex-direction:column;pointer-events:auto;isolation:isolate;overflow:hidden;
+ border-radius:24px;background:var(--shine),var(--shade);color:var(--glass-ink);
+ border:1px solid var(--rim);box-shadow:var(--lift),0 16px 54px #132e3830;
+ text-align:left;font-size:13px;line-height:1.45;animation:talk-appear .24s var(--spring);
+}
+.studio-shell:has(#stage.low-sky:not([hidden])) #home-chat{--shade:rgba(25,44,58,.978);--me:#206d66;--leaf:#174e49;--muted-live:#a5cdc1}
+.studio-shell:has(#stage.low-sky:not([hidden])) #dialogue-open{color:#153535}
+@keyframes talk-appear{from{transform:translateY(7px);opacity:0}}
+#home-chat[hidden],#home-chat [hidden]{display:none!important}
+#home-chat button{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1.45;border:0;color:inherit;box-shadow:none;background:transparent;border-radius:13px;padding:6px 9px}
+#home-chat button:hover:not(:disabled){background:var(--track)}
+#home-chat :is(button,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#home-chat :is(p,strong,small){margin:0;line-height:inherit;color:inherit;font-size:inherit}
+#home-chat .talk-head{display:flex;align-items:center;gap:3px;padding:11px 12px 7px 17px;cursor:move;user-select:none;touch-action:none}
+#home-chat .talk-head strong{display:flex;align-items:center;gap:8px;margin-right:auto;font-size:15px}
+#home-chat .talk-head svg{width:19px;height:19px}
+#home-chat #talk-clear{color:var(--sub)}
+#home-chat .talk-people{display:flex;background:var(--track);border-radius:15px;margin:1px 14px 10px;padding:3px;gap:2px}
+#home-chat .talk-people button{flex:1;display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:5px}
+#home-chat .talk-people [aria-pressed=true]{background:var(--chip-on);color:var(--accent);font-weight:650;box-shadow:0 2px 6px #21413a0e}
+#home-chat .talk-here{margin:0 14px;padding:10px 13px;border-radius:16px;border:1px solid var(--keyline);background:linear-gradient(110deg,var(--leaf),var(--wash));display:grid;gap:3px}
+#home-chat .talk-place,#home-chat .talk-point{display:flex;align-items:center;gap:5px}
+#home-chat .talk-place strong{font-size:14px;flex-shrink:0}
+#home-chat :is(#talk-goal,#talk-action){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#home-chat #talk-goal{font-size:12px;padding-left:3px}
+#home-chat #talk-action{font-size:12px}
+#home-chat .talk-point{font-size:11px;justify-content:space-between;color:var(--muted-live);font-variant-numeric:tabular-nums;white-space:pre;margin-top:2px}
+#talk-live:before{content:"";display:inline-block;margin-right:5px;height:6px;width:6px;background:currentColor;border-radius:50%;vertical-align:2px}
+#talk-live.synced:before{background:#24a279;box-shadow:0 0 0 3px #2da77c19}
+#home-chat #talk-feed{flex:1 1 auto;min-height:0;overflow:auto;padding:7px 15px;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere;user-select:text}
+#home-chat .talk-intro{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;padding:10px 18px}
+#home-chat .talk-intro p{font-size:12px;color:var(--sub)}
+#home-chat .talk-intro button{border:1px solid var(--keyline);background:var(--chip);color:var(--accent);padding:6px 12px}
+#home-chat .talk-row{display:flex;align-items:flex-start;flex-direction:column;margin:7px 0 11px;gap:4px}
+#home-chat .talk-row small{font-size:11px;color:var(--sub);white-space:pre-wrap;margin:0 2px}
+#home-chat .talk-row p{background:var(--chip-on);border:1px solid var(--keyline);border-radius:5px 15px 15px 15px;padding:9px 12px;max-width:91%;white-space:pre-wrap;line-height:1.6}
+#home-chat .talk-row.user{align-items:flex-end}
+#home-chat .talk-row.user p{background:var(--me);color:#fff;border-radius:15px 5px 15px 15px}
+#home-chat .talk-link{display:flex;align-items:center;justify-content:space-between;min-height:23px;flex:none;padding:4px 17px;color:var(--sub);font-size:11px}
+#home-chat #talk-retry{padding:1px 0;color:var(--accent);flex:none;font-weight:600}
+#home-chat form{display:flex;align-items:flex-end;gap:7px;background:var(--chip);margin:4px 11px 11px;border-radius:18px;padding:6px;border:1px solid var(--keyline);flex:none}
+#home-chat textarea{resize:none;font:inherit;color:inherit;border:none;background:transparent;min-height:34px;padding:7px 6px;line-height:20px;min-width:0;flex:1;user-select:text;border-radius:10px}
+#home-chat textarea::placeholder{color:var(--sub);opacity:.8}
+#home-chat :is(#talk-send,#talk-stop){background:var(--me);border-radius:50%;width:34px;height:34px;color:white}
+#home-chat :is(#talk-send,#talk-stop):disabled{opacity:.45}
+@media(max-width:670px),(max-height:550px){
+ .studio-shell #home-chat{right:8px;bottom:8px;width:min(358px,calc(100% - 16px));height:min(500px,calc(100% - 16px))}
+ #home-chat .talk-head{padding:6px 12px}
+ #home-chat .talk-people{margin-bottom:6px}
+ #home-chat .talk-here{padding:7px 11px}
+}
+@media(max-height:410px){
+ #home-chat .talk-here{display:flex;align-items:center;flex-wrap:wrap;padding:4px 9px}
+ #home-chat .talk-point{margin:0;gap:8px}
+ #home-chat form{margin-bottom:5px;padding:3px}
+ #home-chat .talk-head{padding:1px 10px}
+}
+@media(prefers-reduced-motion:reduce){.studio-shell #home-chat{animation:none}}
+

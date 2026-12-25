@@ -146,10 +146,12 @@ function add(p,s,at,edited=false){
  if(!p.used.includes(e.title))p.used.push(e.title);
  return e;
 }
+import {hours,nightAt} from '../web/routine-config.mjs';
 function generate(p,n,rng,cfg){
+ const [,wake,bed]=hours(cfg),start=(wake+1)*60,span=(bed-2)*60-start;
  const last=p.history.at(-1),avoid=p.events.filter(live).map(e=>e.kind);
  for(let i=0;i<n;i++){
-  const mins=8*60+Math.floor((i+.15+rng()*.63)*780/n);
+  const mins=start+Math.floor((i+.15+rng()*.63)*span/n);
   const g=suggestion(p,rng,i===0&&last?.events.length?[...avoid,last.events[0].kind]:avoid,p.role,cfg,phaseOf(mins/60));
   add(p,g,clock(mins));avoid.push(g.kind);
  }
@@ -217,9 +219,10 @@ function eligible(kind,c,video=''){
 }
 // Light phases change earlier than the sleep clock. Only a manual night
 // preview may send an awake resident to bed before the real bedtime.
-export function sleepDue(life,now){
- return life.sleep==='asleep'||now.getHours()>=23||now.getHours()<7;
+export function sleepDue(life,now,cfg){
+ return life.sleep==='asleep'||nightAt(cfg,now.getHours());
 }
+import {wet,freeFactor,outdoor} from '../web/home-weather.mjs';
 export function chooseFree(p,c,life,rng=Math.random,role,cfg){
  const phase=c.phase,energy=life.energy,mood=life.mood,pr=profileOf(p,role);
   if(life.sleep==='asleep')return 'sleep';
@@ -234,17 +237,20 @@ export function chooseFree(p,c,life,rng=Math.random,role,cfg){
   weights.garden=energy<32?.32:phase==='dawn'?5:3.4;
   weights.terrace=energy<48||phase==='dusk'?4:2.45;
  }
+ const pair=c.company?.();
+ const factor=k=>k==='meal'&&pair?.waiting&&p.recent.at(-1)==='waitMeal'?0:freeFactor(k,c.weather,pair,cfg?.closeness);
  const options=Object.entries(weights).filter(([k,w])=>w>0&&allowed(cfg,k)&&(k!=='tvPick'||allowed(cfg,'tv'))&&eligible(k,c)).map(([k,w])=>{
   w*=(cfg?.items[k]?.weight||1)*(pr.bias[k]??1)*(pr.byPhase[phase]?.[k]??1);
   if(energy<35&&['desk','wardrobe','cook','tidy'].includes(k))w*=.32;
   for(let i=0;i<p.recent.length;i++)if(p.recent[i]===k)w*=Math.min(.93,.06+.19*(p.recent.length-1-i));
   if(k.startsWith('phone')&&p.recent.slice(-2).some(v=>v.startsWith('phone')))w*=.30;
-  return [k,w];
- });
+  return [k,w*factor(k)];
+ }).filter(([,w])=>w>0);
  for(const a of cfg?.custom||[]){
   if(!a.enabled||!a.periods.includes(phase)||!eligible(a.kind,c))continue;
   const last=p.recent.lastIndexOf(a.id);
-  options.push([a.id,a.weight*(last<0?1:Math.min(.93,.06+.19*(p.recent.length-1-last)))]);
+  if(!factor(a.kind))continue;
+  options.push([a.id,factor(a.kind)*a.weight*(last<0?1:Math.min(.93,.06+.19*(p.recent.length-1-last)))]);
  }
  if(!options.length)return allowed(cfg,'tidy')&&eligible('tidy',c)?'tidy':eligible('stroll',c)?'stroll':'idle';
  let roll=rng()*options.reduce((s,o)=>s+o[1],0);
@@ -253,10 +259,19 @@ export function chooseFree(p,c,life,rng=Math.random,role,cfg){
 export function drive(p,c,life,now=new Date(),rng=Math.random,role,cfg){
  const token=p.active?.token;
  const changed=decide(p,c,life,now,rng,role,cfg);
+ const relabel=refreshWindow(p,c.weather,role);
  if(p.active&&p.active.kind!=='sleep'&&(!p.active.duration||token!==p.active.token)){
   setClock(p.active,cfg);return true;
  }
- return changed;
+ return changed||relabel;
+}
+export function refreshWindow(p,weather,role){
+ const a=p.active;
+ if(!weather||a?.kind!=='window'||a.customId||a.event||a.explicit)return false;
+ const normal=profileOf(p,role).free.window;
+ const title=weather==='rain'?'在窗边听雨':weather==='snow'?'在窗边看雪':normal[0];
+ if(a.title===title||![normal[0],'在窗边听雨','在窗边看雪'].includes(a.title))return false;
+ a.title=title;a.thought=wet(weather)?'在窗边停一会儿。':normal[1];p.revision++;return true;
 }
 function decide(p,c,life,now,rng,role,cfg){
  const pr=profileOf(p,role);
@@ -264,7 +279,7 @@ function decide(p,c,life,now,rng,role,cfg){
  const phase=c.phase||phaseOf(now.getHours());let changed=false;
  // A late tick may deliver the arrival deadline together with the phase change.
  // Settle the matching token before sleep or a phase transition can release it.
- const sleeping=life.sleep==='asleep'||(c.realClock!==false&&sleepDue(life,now)&&eligible('sleep',c)&&!(Date.parse(life.wakeUntil)>t));
+ const sleeping=life.sleep==='asleep'||(c.realClock!==false&&sleepDue(life,now,cfg)&&eligible('sleep',c)&&!(Date.parse(life.wakeUntil)>t));
  // A locked layer cannot satisfy an automatic change. Keep inspection and
  // preparation tasks; cancel only actual requests to put on a different item.
  if(c.pins?.outfit||c.pins?.shoe){
@@ -282,6 +297,13 @@ function decide(p,c,life,now,rng,role,cfg){
   if(p.active&&conflicts(p.active)){release(p);changed=true}
  }
  const old=p.active;let serve=false;
+ // Keep the chair reservation and the action token. Only the eating phase gets
+ // a meal clock, utensils and a completed meal. A timeout wins a boundary tie.
+ if(!sleeping&&old?.waitMeal&&c.completed!==old.token&&(!old.endsAt||old.endsAt>t)&&c.company?.()?.dining){
+  old.waitMeal=false;old.title='在餐桌用餐';old.thought='饭菜上桌了，一起吃吧。';
+  if(old.beganAt)old.beganAt=t;
+  setClock(old,cfg);changed=true;
+ }
  if(old&&(!sleeping||old.beganAt&&old.endsAt<=t)&&c.completed===old.token&&(!old.event||eligible(old.kind,c,old.video)||old.kind==='tv'&&old.beganAt&&c.tv?.state==='ended')){
   if(old.event){const e=p.events.find(x=>x.id===old.event);if(e){e.state='done';p.editVersion=(p.editVersion||1)+1;record(p,'完成',e.id,now)}}
   if(old.kind==='wash'){
@@ -290,7 +312,7 @@ function decide(p,c,life,now,rng,role,cfg){
    if(phase==='night'||phase==='dusk')p.washed.evening=true;
   }
   serve=old.kind==='cook'&&allowed(cfg,'meal')&&eligible('meal',c);
-  p.recent.push(old.customId||old.kind);p.recent=p.recent.slice(-8);p.active=null;changed=true;
+  p.recent.push(old.waitMeal?'waitMeal':old.customId||old.kind);p.recent=p.recent.slice(-8);p.active=null;changed=true;
  }
   if(sleeping){
    // Ignore stale completions and keep interrupted appointments pending.
@@ -341,7 +363,8 @@ function decide(p,c,life,now,rng,role,cfg){
   }
  }
  const canStart=e=>allowed(cfg,'tvPick')&&e.kind==='tv'&&eligible('tvPick',c)&&(!p.pickUntil||p.pickUntil<=t);
- const dueList=p.events.filter(e=>live(e)&&(permits(e,phase)||inProgress(e))&&e.at<=at&&(eligible(e.kind,c,e.video)||canStart(e)));
+ const dueList=p.events.filter(e=>live(e)&&
+  (!wet(c.weather)||!outdoor(e.kind)||e.edited||e.id===p.first||e.id===p.active?.event)&&(permits(e,phase)||inProgress(e))&&e.at<=at&&(eligible(e.kind,c,e.video)||canStart(e)));
  // Consume a due dining event instead of scheduling a second meal. A player's
  // explicit first choice can interrupt the transition on any pulse.
  const first=dueList.find(e=>e.id===p.first);
@@ -381,6 +404,12 @@ function decide(p,c,life,now,rng,role,cfg){
   const kind=chooseFree(p,{...c,phase,noon:now.getHours()===13},life,rng,role,cfg);
   const custom=cfg?.custom.find(e=>e.id===kind);
   const selected=custom?customEvent(custom):{kind,title:pr.free[kind]?.[0]||'等候通道',thought:pr.free[kind]?.[1]||''};
+  if(!custom&&kind==='meal'&&c.company?.()?.waiting){
+   selected.title='坐在餐桌旁等开饭';selected.thought='坐在餐桌旁，等厨房忙完。';selected.waitMeal=true;
+  }
+  if(!custom&&kind==='window'&&wet(c.weather)){
+   selected.title=c.weather==='rain'?'在窗边听雨':'在窗边看雪';selected.thought='在窗边停一会儿。';
+  }
   const pin=kind==='shoes'?c.pins?.shoe:kind==='wardrobe'?c.pins?.outfit:null;
   if(pin&&itemPlan(kind,selected.title)?.action==='wear'){
    selected.title=kind==='shoes'?'整理鞋柜':'整理衣柜';selected.thought='保留当前固定穿搭';

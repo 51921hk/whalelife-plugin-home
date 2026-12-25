@@ -1,4 +1,5 @@
 /*! SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {sofaMode} from './routine-items.mjs';
 import {habitTarget,habitNames} from './home-habits.mjs';
 import {rooms,center} from './house.mjs';
 import {workSurface} from './resident-anchor.mjs';
@@ -33,6 +34,29 @@ export function diningPlace(objects){
    .sort((a,b)=>Number(/餐椅/.test(b.name))-Number(/餐椅/.test(a.name))||dist(a)-dist(b))[0];
   if(seat)return {table,seat};
  }
+}
+// Resolve the exact placed instance. The regular meal/desk heuristics can
+// select a different chair and would start eating or typing unprompted.
+export function seatType(name=''){
+ const s=name.trim();
+ if(/靠垫|坐垫|抱枕|椅垫|椅背|凳垫|沙发垫|沙发巾|沙发毯|沙发套|沙发靠|沙发旁|座套|椅套|扶手套|柜|模型摆件|cushion|pillow|cover/i.test(s))return '';
+ if(/沙发|sofa|couch/i.test(s))return 'sofa';
+ if(/椅|凳|坐墩|chair|stool|ottoman|bench/i.test(s))return 'seat';
+ return '';
+}
+export function seatTarget(objects,id,televisionId){
+ const s=objects.find(o=>o.id===id),kind=s&&seatType(s.name);
+ if(!kind||s.w<.30||s.d<.27||s.h<.24||s.y>.46)return null;
+ const room=roomAt(s.x,s.z);if(!room)return null;
+ const near=(rx,limit)=>objects.filter(o=>o!==s&&roomAt(o.x,o.z)===room&&rx.test(o.name))
+  .map(o=>({o,d:Math.hypot(o.x-s.x,o.z-s.z)})).filter(v=>v.d<limit).sort((a,b)=>a.d-b.d)[0]?.o;
+ const face=kind==='sofa'?(objects.find(o=>o.id===televisionId&&roomAt(o.x,o.z)===room)||near(/平板电视|电视机/,8)):
+  /餐椅|餐凳|dining/i.test(s.name)?near(/餐桌(?!垫|布|蕾丝)/,2.6):
+  /电脑椅|办公椅|工学|书桌|desk|office/i.test(s.name)?near(/书桌|电脑桌|笔记本电脑/,2.2):null;
+ const yaw=face?Math.atan2(face.x-s.x,face.z-s.z):s.yaw;
+ const edge=Math.max(.04,s.d*.5-.155);
+ return {kind,room,support:s,pose:'sit',yaw,x:s.x+edge*Math.sin(yaw),z:s.z+edge*Math.cos(yaw),
+  place:s.name,label:'坐下休息',...(kind==='sofa'?{sofaMode:'rest'}:{})};
 }
 export function activityTarget(life,objects){
  const garden=gardenKind(life.activityKind)?life.activityKind:life.customId?null:/露台.*(?:长凳|休息|坐)|庭院长凳/.test(life.activity)?'terrace':/(?:庭院|院子).*(?:散步|走走|溜达)/.test(life.activity)?'garden':null;
@@ -94,5 +118,7 @@ export function activityTarget(life,objects){
  // A compact reference survives seat reservation and the itinerary.
  const keyboard=kind==='desk'&&desk&&/笔记本/.test(desk.name)?
   {id:desk.id,x:desk.x,z:desk.z,y:desk.y+.033,d:Math.min(desk.d,desk.w)}:null;
- return {keyboard,watchTV:life.activityKind==='tv'&&!lastMove,handset,activityToken:life.activityToken,x:point.x,z:point.z,room,pose,yaw,support,worktop:kind==='cook'&&point.id?workSurface(point,objects):null,sleeping:life.sleep==='asleep'||life.activityKind==='nap'||!life.customId&&/午睡|睡觉/.test(label),lookAt:!support&&point.id?{x:point.x,z:point.z}:null,kind,label,place:kind==='bed'&&room==='guest'?'客房':placeName[kind]||rooms.find(r=>r.id===room).name};
+ const watchTV=life.activityKind==='tv'&&!lastMove;
+ const mode=sofaMode({kind,label,handset,watchTV,sofaMode:life.sofaMode});
+ return {keyboard,...(mode?{sofaMode:mode}:{}),waitMeal:kind==='meal'&&(life.waitMeal??(!life.customId&&label==='坐在餐桌旁等开饭')),watchTV,handset,activityToken:life.activityToken,x:point.x,z:point.z,room,pose,yaw,support,worktop:kind==='cook'&&point.id?workSurface(point,objects):null,sleeping:life.sleep==='asleep'||life.activityKind==='nap'||!life.customId&&/午睡|睡觉/.test(label),lookAt:!support&&point.id?{x:point.x,z:point.z}:null,kind,label,place:kind==='bed'&&room==='guest'?'客房':placeName[kind]||rooms.find(r=>r.id===room).name};
 }

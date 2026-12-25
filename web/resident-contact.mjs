@@ -102,7 +102,7 @@ export function seatContact(p,base,furniture,leg){
  }
  const sofa=p.kind==='sofa'&&/沙发/.test(s.name);
  let advance=0,lift=0,shin=0;
- const dining=p.kind==='meal'&&/椅|餐凳/.test(s.name);
+ const dining=p.kind==='meal'&&/椅|餐凳/.test(s.name)||p.kind==='seat'&&/餐椅|餐凳|dining/i.test(s.name);
  if(dining){
   // Measure the lip rather than the chair back. Keep the seat stable
   // throughout the transfer and let the short shin clear the front.

@@ -1,4 +1,5 @@
 /*! SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {readsBook} from './routine-items.mjs';
 import * as T from './vendor/three.mjs';
 import {usingPhone} from './resident-phone.mjs';
 const {smoothstep,clamp}=T.MathUtils;
@@ -61,9 +62,10 @@ export function gestures(template,random=Math.random){
   const dt=previous==null?0:clamp(time-previous,0,.12);previous=time;
   let next=usingPhone(p)?'phone':p.entryAction||p.kind;
   if(p.motion==='walk'||p.motion==='lie')next='';
+  else if(p.waitMeal)next='';
   else if(p.watchTV&&capture?.requested==='talk'&&!p.handset)next='speak';
   else if(capture?.slot==='procedural'&&['stretch','wave'].includes(capture.requested))next=capture.requested;
-  else if(next==='desk'&&!/电脑|游戏|galgame/i.test(p.label)||!timing[next]&&/读书|看书|小说|日记/.test(p.label))next='read';
+  else if(readsBook(p)&&(next==='desk'||!timing[next]))next='read';
   else if(!timing[next]&&/洗澡|洗脸|化妆/.test(p.label))next='wash';
   else if(!timing[next]&&/红茶|喝茶|吃.*饭/.test(p.label))next='meal';
   if(mode!==next){mode=next;clock=0;pick()}

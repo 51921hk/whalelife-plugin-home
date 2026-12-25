@@ -78,7 +78,8 @@ test('Scene lease, offline progression, arrival hold, scene restore, idle timeou
  await api.ready;
  const enter=id=>api.command({op:'enter',id,stamp:Date.now(),seq:1});
  const one=await enter('one');
- const two=await enter('two');
+ assert.deepEqual(await enter('two'),{occupied:true,standby:true});
+ const two=await api.command({op:'enter',id:'two',takeover:true,stamp:Date.now(),seq:1});
  const sample={id:'two',owner:two.owner,op:'sample',seq:2,token:'read',arrived:true,guestArrived:true,guestToken:'other',
   primary:{...sofa,support:null,watchTV:false,age:1,handset:'phoneRead',activityToken:'read',label:'手机看书'},companion:sofa,
   media:video,page:'书页',lamps:'auto',lights:{living:false},period:'night'};

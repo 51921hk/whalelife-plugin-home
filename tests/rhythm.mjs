@@ -31,7 +31,7 @@ function fixture(t,kind,guest=false){
 }
 test('Time and weight bounds, inherited settings, per-person and global reset',()=>{
  const input=blank();
- assert.equal(Object.keys(catalog).length,21);
+ assert.equal(Object.keys(catalog).length,22);
  for(const [kind,row] of Object.entries(catalog)){
   assert.equal(seconds({kind,token:'00000000'}),row.min);
   assert.equal(seconds({kind,token:'ffffffff'}),row.max);

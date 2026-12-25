@@ -1,6 +1,10 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 // The scene, the phone and the Life driver all share the same visibility gate.
 let running=true,checkOwner=()=>true;
+// Only the user-initiated window transfer may displace another browser profile.
+let requested=false;
+export function requestTransfer(){requested=true}
+export function consumeTransfer(){const next=requested;requested=false;return next}
 export const awake=()=>running&&checkOwner();
 export function switchRuntime(next,guard){
  if(guard)checkOwner=guard;

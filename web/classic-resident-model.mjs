@@ -39,7 +39,7 @@ export function gestures(template){
    else if(p.kind==='bathroom'){gesture='短暂停留';angles=relaxed}
    else if(p.kind!=='wardrobe'&&/洗澡|洗脸|化妆/.test(p.label)){gesture='洗漱';angles=[-.98-.17*wave,-1.12,-.85+.2*wave,-1.25]}
    else if(p.kind==='cook'){gesture='料理';angles=[-.66-.14*wave,-.72-.23*tap,-.48,-.72]}
-   else if(p.kind==='meal'||/红茶|喝茶|吃.*饭/.test(p.label)){gesture='进食饮茶';angles=[-.33-.65*sip,-.7-.65*sip,-.17,-.28]}
+   else if(p.kind==='meal'&&!p.waitMeal||/红茶|喝茶|吃.*饭/.test(p.label)){gesture='进食饮茶';angles=[-.33-.65*sip,-.7-.65*sip,-.17,-.28]}
    else if(/读书|看书|小说|日记/.test(p.label)){gesture='阅读书写';angles=[-.35,-.83-.08*wave,-.33,-.82]}
    else if(p.kind==='desk'&&/电脑|游戏|galgame/i.test(p.label)){gesture='使用电脑';angles=[-.84,.31-.075*tap,-.83,.32+.068*tap]}
    else if(p.kind==='wardrobe'){gesture='整理';angles=[-.62-.33*wave,-.64,-.65+.3*wave,-.55]}

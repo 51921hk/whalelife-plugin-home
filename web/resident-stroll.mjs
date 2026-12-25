@@ -9,7 +9,7 @@ function point(id,u,v){
 }
 // Plan once per outing. Every leg uses the same cached navigation and clearance
 // tests as a commanded walk, including the fallback when a doorway is blocked.
-export function strollPath(start,nav,token=''){
+export function strollPath(start,nav,token='',avoid=null){
  const offset=parseInt(token.slice(0,4),16)||0;
  const path=[],order=waypoints.map((_,i)=>waypoints[(offset+i)%waypoints.length]);
  let at=start||nav.route(null,point('living',.5,.5))?.[0];
@@ -23,7 +23,7 @@ export function strollPath(start,nav,token=''){
   order.sort((a,b)=>Math.hypot(at.x-point(...b).x,at.z-point(...b).z)-Math.hypot(at.x-point(...a).x,at.z-point(...a).z));
   const goal=point(...order.splice(count===4&&stops>=2?Math.min(1,order.length-1):order.length>4?(offset+stops)%2:0,1)[0]);
   if(Math.hypot(at.x-goal.x,at.z-goal.z)<1.45)continue;
-  const leg=nav.route(at,goal),end=leg?.at(-1);
+  const leg=nav.route(at,goal,avoid),end=leg?.at(-1);
   if(!end||Math.hypot(end.x-at.x,end.z-at.z)<1.4)continue;
   path.push(...(stops?leg.slice(1):leg));at=end;
   if(++stops===count)break;

@@ -1,6 +1,8 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {awake,checkpoint,slice,progress} from './home-runtime.mjs';
 import * as T from './vendor/three.mjs';
+import {greetings} from './weather-panel.mjs';
+import {patio} from './patio.mjs';
 import {width,depth,ceiling,walls,wallsWith,rooms,doorLeaves,wallSections} from './house.mjs';
 
 import {architecturalMaterials,floorContactMap} from './architectural-materials.mjs';
@@ -20,6 +22,8 @@ import {roomIrradiance} from './room-irradiance.mjs';
 
 import {wallInk} from './material-samples.mjs';
 import {projectScreen,televisionSurface} from './tv-panel.mjs';
+import {playerTalk} from './player-talk.mjs';
+import {firstPerson} from './first-person.mjs';
 import {middlePan} from './pointer.mjs';
 import {furnitureScene} from './furniture-view.mjs';
 
@@ -76,7 +80,8 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
  renderer.domElement.addEventListener('webglcontextlost',lostAtBoot,{once:true});
  renderer.setPixelRatio(Math.min(recovery?1:1.5,devicePixelRatio||1));renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=T.PCFShadowMap;renderer.outputColorSpace=T.SRGBColorSpace; renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
  stage.append(renderer.domElement);
- const sc=new T.Scene(),cam=new T.OrthographicCamera(-8,8,5,-5,.1,95);
+ const sc=new T.Scene(),orbit=new T.OrthographicCamera(-8,8,5,-5,.1,95);
+ let cam=orbit;
  const materials={wall:surface('#f7e7cf',1),cut:surface(wallInk,1),base:surface('#a38b70'),edge:surface('#d2bea0'),trim:surface('#d7c9b4'),oak:surface('#c4a283'),inset:surface('#d4b695'),frame:surface('#a89880'),brass:surface('#ad905f',.48),glass:new T.MeshPhysicalMaterial({color:'#b8d6d4',roughness:.16,clearcoat:.6})};
  const plinth=surface('#e4c8a2',1),pencil=surface('#b58b68',1);
  const wallBase=[plinth,plinth,pencil,plinth,plinth,plinth];
@@ -90,6 +95,9 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
  const tiles=new Map(),palette=architecturalMaterials(renderer,()=>{cache.invalidate();render()},baked);
  sc.environment=palette.environment;
  const art=finishes(),courtyard=buildCourtyard(palette,art.paint);sc.add(courtyard.group);
+ const garden=patio(sc,look.windows),bubbles=greetings(stage,T.Vector3);
+ const motionPref=matchMedia('(prefers-reduced-motion: reduce)');
+ let weatherKey='';
  const shadowExtent=Math.ceil(Math.hypot(width/2+.18,depth/2+.18,ceiling))+1+3.25;
  const sun=new T.DirectionalLight(0xffe4b2,2.4);sun.castShadow=true;sun.shadow.mapSize.setScalar(recovery?1536:2560);Object.assign(sun.shadow.camera,{left:-shadowExtent,right:shadowExtent,top:shadowExtent,bottom:-shadowExtent,near:.5,far:48});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.0095;sun.shadow.bias=-.000115;sun.shadow.radius=2.2;
  sun.target.position.set(width/2,0,depth/2);sc.add(sun,sun.target);const sky=new T.HemisphereLight(0xf1f5ff,0xc1ac98,1.2);sc.add(sky);
@@ -219,7 +227,15 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
    }
    open=Math.max(open,pass);
    }
-   const regulated=wet||id==='entry';
+   // A player holds the doorway while crossing. This is a visual
+   // override only, never a change to the saved manual door state.
+   if(walk.active){
+    const eye=walk.player,center=doorCenters.get(id);
+    const along=alongX?eye.x-center.x:eye.z-center.z;
+    const across=alongX?eye.z-center.z:eye.x-center.x;
+    if(Math.abs(along)<.89&&Math.abs(across)<1.66)open=1;
+   }
+   const regulated=wet||id==='entry'||walk.active;
    const fraction=regulated?easedDoor(id,open,manual,time):Math.max(open,manual);
    const dynamic=fraction!==manual||swings.has(id)||wet&&doorEasing;
    if(regulated&&pivot.userData.actual!==fraction){pivot.userData.actual=fraction;if(!dynamic)cache.refreshLayers()}
@@ -240,7 +256,7 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   for(const wall of wallsWith(look.windows)){
    const alongX=wall.axis==='x', pos=wall.at-(alongX?targetZ:targetX), toward=alongX?Math.cos(az):Math.sin(az);
    // At sofa height, cut only the walls facing the shared camera. Keep the saved wall preference.
-   const cap=mode==='full'&&!companion?ceiling:wall.outer?(pos*toward>.04?.39:ceiling):.78;
+   const cap=walk.active||mode==='full'&&!companion?ceiling:wall.outer?(pos*toward>.04?.39:ceiling):.78;
    sections.push({...wall,cap});
    const {start,end}=wall;
    const strip=(a,bb,low,high,thick,mat,off=0)=>{
@@ -335,48 +351,56 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   const pixelRatio=renderer.getPixelRatio(),canvas=renderer.domElement;
   if(canvas.width!==Math.floor(sw*pixelRatio)||canvas.height!==Math.floor(sh*pixelRatio))renderer.setSize(sw,sh,false);
   const ratio=sw/sh,v=viewHeight(ratio)/zoom,ht=companion?1.13:watching?.height??.88,range=companion?12:watching?.range??26;
+  if(!walk.active){
   Object.assign(cam,{left:-v*ratio/2,right:v*ratio/2,top:v/2,bottom:-v/2});
   cam.position.set(focusX+range*Math.sin(az)*Math.cos(el),ht+range*Math.sin(el),focusZ+range*Math.cos(az)*Math.cos(el));cam.lookAt(focusX,ht,focusZ);cam.updateProjectionMatrix();cam.updateMatrixWorld();
-  const key=[mode,!!companion,controls.editing(),Math.sign(Math.cos(az)),Math.sign(Math.sin(az))].join('-');if(key!==previousKey){buildWalls();previousKey=key;renderer.shadowMap.needsUpdate=true}
+  }
+  const key=[walk.active?'eye':mode,!!companion,controls.editing(),Math.sign(Math.cos(az)),Math.sign(Math.sin(az))].join('-');if(key!==previousKey){buildWalls();previousKey=key;renderer.shadowMap.needsUpdate=true}
   if(swings.size)renderer.shadowMap.needsUpdate=true;
-  const time=performance.now(),blending=daylight.apply(time,az),p=residentSample();
-  const fading=zoning.step(time,p,playing,screen,sofa);
+  const time=performance.now(),p=residentSample();
   occupant=p;second=peopleManager.sample();walker=p?.motion==='walk'?p:second?.motion==='walk'?second:null;
+  const eye=walk.active?walk.update(time,ratio,[p,second]):null;
+  const direction=eye?.yaw??az,blending=daylight.apply(time,direction);
+  const fading=zoning.step(time,p,playing,screen,sofa);
   if(hovering&&hoverEvent){
    const at=anchor(hoverEvent.clientX,hoverEvent.clientY);
    screenRay.setFromCamera({x:at.x*2-1,y:1-at.y*2},cam);
    if(!Number.isFinite(nearest(screenRay.ray)))hovering=false;
   }
   const centered=p&&residentPoint.set(p.x,1.06,p.z).project(cam);
-  const near=zoom>=2.7&&centered&&Math.abs(centered.x)<.64&&Math.abs(centered.y)<.69;
-  attention.az=az;attention.el=el;
+  const near=(eye?centered&&Math.abs(centered.z)<1&&Math.hypot(p.x-eye.x,p.z-eye.z)<2.6:zoom>=2.7)&&centered&&Math.abs(centered.x)<.64&&Math.abs(centered.y)<.69;
+  attention.az=eye&&p?Math.atan2(eye.x-p.x,eye.z-p.z):az;
+  attention.el=eye?Math.atan2(cam.position.y-1.18,Math.hypot(eye.x-(p?.x||0),eye.z-(p?.z||0))):el;
   attention.active=!watching&&!controls.editing()&&(near||time<noticedUntil||hovering);
-  const main=resident.step(p,time,attention);
+  garden.tick(time,(eye?4.5:v)/renderer.domElement.height,motionPref.matches);
+  const talking=bubbles.show(p,second,cam,sw,sh,!watching&&!companion&&!controls.editing(),motionPref.matches);
+  const main=resident.step(talking?bubbles.pose(p,second):p,time,attention);
   const projected=p&&residentPoint.set(p.x,.75,p.z).project(cam);
-  const firstVisible=projected&&Math.abs(projected.x)<1+2/(v*ratio)&&Math.abs(projected.y)<1+2.4/v;
+  const firstVisible=eye?!!p&&Math.hypot(cam.position.x-p.x,cam.position.z-p.z)>.37:projected&&Math.abs(projected.x)<1+2/(v*ratio)&&Math.abs(projected.y)<1+2.4/v;
   if(!firstVisible)resident.actor.visible=false;
   let other=false,otherVisible=false;
   if(second||guest.actor.visible||guestStage.dataset.residentMotion){
    const center=second&&residentPoint.set(second.x,.85,second.z).project(cam);
-   otherVisible=center&&Math.abs(center.x)<1+2/(v*ratio)&&Math.abs(center.y)<1+2.4/v;
-   const close=zoom>=2.7&&center&&Math.abs(center.x)<.64&&Math.abs(center.y)<.69;
-   other=guest.step(second,time,{az,el,active:!watching&&!controls.editing()&&(close||hovering||time<noticedUntil)});
+   otherVisible=eye?!!second&&Math.hypot(cam.position.x-second.x,cam.position.z-second.z)>.37:center&&Math.abs(center.x)<1+2/(v*ratio)&&Math.abs(center.y)<1+2.4/v;
+   const close=(eye?center&&Math.abs(center.z)<1&&Math.hypot(eye.x-second.x,eye.z-second.z)<2.6:zoom>=2.7)&&center&&Math.abs(center.x)<.64&&Math.abs(center.y)<.69;
+   other=guest.step(talking?bubbles.pose(second,p):second,time,{az:eye&&second?Math.atan2(eye.x-second.x,eye.z-second.z):az,el:eye&&second?Math.atan2(cam.position.y-1.05,Math.hypot(eye.x-second.x,eye.z-second.z)):el,active:!watching&&!controls.editing()&&(close||hovering||time<noticedUntil)});
    if(!otherVisible)guest.actor.visible=false;
    const motion=guestStage.dataset.residentMotion||'';
    if(stage.dataset.guestMotion!==motion)stage.dataset.guestMotion=motion;
   }
   const hasResident=main||other,inView=main&&firstVisible||other&&otherVisible;
   resident.projectPhone(cam);guest.projectPhone(cam);
-  const view=[sw,sh,az,el,zoom,focusX,focusZ,ht,range,v,mode,!!companion].join('/');
+  const view=eye?['eye',sw,sh,cam.position.x,cam.position.y,cam.position.z,eye.yaw,eye.pitch,eye.roll].join('/'):[sw,sh,az,el,zoom,focusX,focusZ,ht,range,v,mode,!!companion].join('/');
   const changed=lastView!==view||renderer.shadowMap.needsUpdate;
   poseDoors(time);
-  if(changed){furnishings.orient(az);furnishings.anchorSelection();lastView=view}
+  if(eye)nearTalk.update(time,eye,[p,second],[resident.actor,guest.actor],cam,sw,sh,talking);
+  if(changed){furnishings.orient(direction);furnishings.anchorSelection();lastView=view}
   if(setup===true)return;
   // A shared player owns the screen independently of either occupant.
   const native=picture.update(!watching&&screen,controls.tv.picture(),cam);
-  cache.draw(view,!!(hasResident&&inView&&!watching),!!firstPaint);
+  cache.draw(view,!!(hasResident&&inView&&!watching),!!firstPaint,cam);
   if(firstPaint){firstPaint();firstPaint=null}
-  const tvKey=id?[id,native,!!watching,walker&&Array.from(doorParts.values(),part=>part.pivot.rotation.y)].join('/') : '';
+  const tvKey=id?[id,native,!!watching,(walker||eye)&&Array.from(doorParts.values(),part=>part.pivot.rotation.y)].join('/') : '';
   if(id&&(changed||tvKey!==lastTV)){
    const hidden=point=>{
     const projected=point.clone().project(cam);screenRay.setFromCamera(projected,cam);
@@ -388,11 +412,13 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   }
   lastTV=tvKey;
   clearTimeout(residentFrame);cancelAnimationFrame(motionFrame);
-  if(visible&&!document.hidden&&!document.querySelector('#tv-dialog:modal')&&(hasResident||second||p&&p.motion!=='away')){
+  motionFrame=0;
+  if(eye?.active&&visible&&!document.hidden){render()}
+  else if(visible&&!document.hidden&&!document.querySelector('#tv-dialog:modal')&&(hasResident||second||p&&p.motion!=='away')){
    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
    if(!watching&&hasResident&&inView&&!reduced){
     // An active co-watch has moving screen light even while both residents sit.
-    const active=walker||companion&&playing||p?.age<1.9||second?.age<1.9||guestStage.dataset.reaction||guestStage.dataset.residentGesture||stage.dataset.residentGesture||stage.dataset.reaction;
+    const active=talking||walker||companion&&playing||p?.age<1.9||second?.age<1.9||guestStage.dataset.reaction||guestStage.dataset.residentGesture||stage.dataset.residentGesture||stage.dataset.reaction;
     if(active){
      // Carry the deadline forward on the rAF clock. Restarting a timeout
      // after rendering would drop a whole refresh whenever the clocks differ.
@@ -409,17 +435,21 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
     else residentFrame=setTimeout(render,p?.motion==='lie'?40:25);
    }else if(walker||!hasResident||second)residentFrame=setTimeout(render,walker||second?100:1000);
   }
+  if(!motionFrame&&!frame&&!document.hidden&&!watching&&garden.wet&&!motionPref.matches&&!document.querySelector('#tv-dialog:modal')){
+   clearTimeout(residentFrame);residentFrame=setTimeout(render,hasResident&&inView?25:50);
+  }
   if(blending||fading||swings.size||doorEasing)render();
  }
  const residentPoint=new T.Vector3(),attention={az:0,el:0,active:false};
  let hovering=false,noticedUntil=0;
  let nextMotionAt=0,residentFrame,motionFrame,lastView='',lastTV='';
  const render=()=>{if(!warming&&awake()&&!frame&&visible)frame=requestAnimationFrame(draw)};
- function rotate(da,de=0){if(!watching)cameraDirty=true;az+=da;el=T.MathUtils.clamp(el+de,watching?.ready ? .045 : .25,1.48);render()}
+ function rotate(da,de=0){if(walk.active){walk.turn(da,-de);return}if(!watching)cameraDirty=true;az+=da;el=T.MathUtils.clamp(el+de,watching?.ready ? .045 : .25,1.48);render()}
  function anchor(clientX,clientY){
   const box=stage.getBoundingClientRect();return {x:(clientX-box.left)/box.width,y:(clientY-box.top)/box.height};
  }
  function magnify(f,at=lastAnchor,to=at){
+  if(walk.active)return;
   const next=T.MathUtils.clamp(zoom*f,.68,5),ratio=stage.clientWidth/stage.clientHeight;
   if(!Number.isFinite(ratio)||!ratio)return;
   const span=viewHeight(ratio);
@@ -528,6 +558,7 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
  stage.addEventListener('pointerleave',()=>{hoverEvent=null;hovering=false;stage.classList.remove('over-door')});
  stage.addEventListener('pointerdown',e=>{
   if(e.button!==0||pointers.size>=2)return;
+  if(walk.active)stage.closest('.viewport').focus({preventScroll:true});
   if(!pointers.size){
    const hit=pick(e);
    if(controls.editing()&&furnishings.down(e,hit))return;
@@ -539,7 +570,7 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
  });
  stage.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse')lastAnchor=anchor(e.clientX,e.clientY);
+  if(e.pointerType==='mouse'&&!walk.active)lastAnchor=anchor(e.clientX,e.clientY);
   if(furnishings.move(e))return;
   const previous=pointers.get(e.pointerId);
   if(!previous){if(!pointers.size&&e.pointerType==='mouse')updateCursor(e);return}
@@ -550,6 +581,7 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   const before=pointers.size===2?pinch():null;
   pointers.set(e.pointerId,[e.clientX,e.clientY]);
   if(before){const after=pinch();if(before.distance>2&&after.distance>2)magnify(after.distance/before.distance,before.center,after.center)}
+  else if(walk.active)walk.turn((previous[0]-e.clientX)*.0044,(previous[1]-e.clientY)*.0041);
   else rotate((previous[0]-e.clientX)*.008,(e.clientY-previous[1])*.006);
  });
  for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,e=>{
@@ -578,7 +610,19 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   pointers.delete(e.pointerId);furnishings.end(e);
  });
  stage.addEventListener('wheel',e=>{e.preventDefault();const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);magnify(Math.exp(-pixels*.0015),anchor(e.clientX,e.clientY))},{passive:false});
- const cache=roomFrame(renderer,sc,cam,resident.actor);
+ const cache=roomFrame(renderer,sc,orbit,resident.actor);
+ const nearTalk=playerTalk(stage,wallGroup,render);
+ const walk=firstPerson(stage,sc,render,interior,peopleManager,furnishings.surfaceAt,controls.playerFeedback);
+ function startWalk(reset){
+  if(!walk.enter(controls.model(),[occupant,second],reset))return false;
+  if(watching||companion)restoreView();
+  cam=walk.camera;furnishings.useCamera(cam);hovering=false;tap=null;cache.invalidate();render();return true;
+ }
+ function endWalk(){
+  if(!walk.active)return;
+  nearTalk.clear();walk.leave();cam=orbit;furnishings.useCamera(cam);hovering=false;tap=null;
+  controls.dismiss();cache.invalidate();render();
+ }
  const zoning=zoneLighting(furnishings,cache,lights,interior);
  const daylight=daylightRig({stage,courtyard,renderer,sun,sky,soft,fill,glass:materials.glass,ground,palette,tiles,furnishings,cache,x:targetX,z:targetZ});
  document.addEventListener('home:tv-playback',()=>render());
@@ -713,23 +757,32 @@ export function studio(stage,look,controls,toggleDoor,baked,residentSample,light
   update(next){
    const floorChanged=rooms.some(r=>look.floors[r.id]!==next.floors[r.id]);
    const wallChanged=look.windowId!==next.windowId||JSON.stringify(look.windows)!==JSON.stringify(next.windows)||rooms.some(r=>look.wallFinishes[r.id]!==next.wallFinishes[r.id]);
+   if(wallChanged&&JSON.stringify(look.windows)!==JSON.stringify(next.windows))garden.windows(next.windows);
    look=next;if(floorChanged){drawFloors();cache.invalidate()}if(wallChanged)previousKey='';
    if(floorChanged||wallChanged)render();
   },
-  faceScreen,restoreView,
+  walk:startWalk,endWalk,sitPlayer:walk.sit,get player(){return walk.player},faceScreen,restoreView,
   setFurniture(state){
+   if(walk.active&&walk.revision!==state.revision&&!walk.enter(state,[occupant,second]))document.getElementById('view3d').click();
    const seats=new Set(state.assets.filter(a=>/沙发(?!垫|巾|靠)/.test(a.name)).map(a=>a.id));sofa=state.items.find(i=>seats.has(i.assetId))||null;
    furnishings.update(state);if(visible)furnishings.anchorSelection();
    zoning.layout(state);
   },
   surfaceAt:furnishings.surfaceAt,
   locateWindow(x,z,side){
+   endWalk();
    focusX=x;focusZ=z;az=({west:-Math.PI/2,east:Math.PI/2,north:Math.PI,south:0})[side];
    el=.28;zoom=2.1;cameraDirty=true;render();
   },
-  locate(x,z){focusX=x;focusZ=z;el=.83;zoom=3.2;cameraDirty=true;render()},
+  locate(x,z){endWalk();focusX=x;focusZ=z;el=.83;zoom=3.2;cameraDirty=true;render()},
   joinView(){if(!sofa)return;restoreView();returnView={focusX,focusZ,az,el,zoom,lastAnchor};companion={start:performance.now(),from:{...returnView}};render()},leaveView(){if(companion)restoreView()},residentChanged:render,
   tick(){daylight.select();render()},
+  environment(prefs){
+   const key=[prefs.weather,prefs.lights,prefs.plants].join('/');
+   if(key===weatherKey)return;
+   weatherKey=key;garden.configure(prefs);
+   daylight.select(undefined,undefined,false,prefs.weather);cache.invalidate();render();
+  },
   atmosphere(mode,switchMode){daylight.select(mode,switchMode);render()},
   setView,
   show(v){visible=v;if(v)render();else {picture.detach();resident.hidePhone();guest.hidePhone();controls.tv.project(null,false)}},rotate,magnify

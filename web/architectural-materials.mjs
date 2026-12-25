@@ -1,7 +1,7 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import * as T from './vendor/three.mjs';
 import {walls,wallFinishes} from './house.mjs';
-import {surfaces,texturePath} from './material-samples.mjs';
+import {surfaces,texturePath,glassPixels} from './material-samples.mjs';
 
 // Soft window reflections let honed stone, oiled timber and flat plaster catch different highlights.
 function windowLight(renderer){
@@ -63,9 +63,24 @@ export function architecturalMaterials(renderer,redraw,baked){
  }
  function applyLight(material){
   if(material.emissiveMap)material.emissiveIntensity=paperLight;
-  material.envMapIntensity=material.emissiveMap?reflection*.45:reflection;
+  material.envMapIntensity=material.name==='liquid'?reflection*1.8:material.emissiveMap?reflection*.45:reflection;
+ }
+ function liquidGlass(){
+  const size=256,{color,normal}=glassPixels(size);
+  function texture(bytes,srgb){
+   const tex=new T.DataTexture(bytes,size,size);
+   if(srgb)tex.colorSpace=T.SRGBColorSpace;
+   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.setScalar(1/surfaces.liquid.metres);
+   tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+   tex.generateMipmaps=true;tex.anisotropy=anisotropy;tex.needsUpdate=true;
+   return tex;
+  }
+  const material=new T.MeshStandardMaterial({name:'liquid',map:texture(color,true),normalMap:texture(normal,false),
+   roughness:.21,metalness:.025,envMap:environment});
+  material.normalScale.setScalar(.38);applyLight(material);return material;
  }
  function finish(id){
+  if(id==='liquid'&&!finishes.has(id))finishes.set(id,liquidGlass());
   if(!finishes.has(id)){
    const {detail,metres}=surfaces[id],color=map(id,'color',metres);
    const material=new T.MeshStandardMaterial({map:color,roughness:1,envMap:environment});

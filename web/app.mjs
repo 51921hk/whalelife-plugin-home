@@ -3,7 +3,11 @@ import {firstSettings} from './display-model.mjs';
 import {textureSetting} from './model-cache.mjs';
 import {awake,everyActive,progress,reveal,checkpoint} from './home-runtime.mjs';
 import {touchPanel} from './touch-panel.mjs';
-import {stateClient,movementLabel} from './home-state.mjs';
+import {weatherPanel} from './weather-panel.mjs';
+import {roomName as playerRoom} from './first-walk.mjs';
+import {installDialogue} from './dialogue.mjs';
+import {installJournal} from './journal.mjs';
+import {stateClient,movementLabel,planPoint} from './home-state.mjs';
 import {circuitPanel} from './home-circuits.mjs';
 import {livingPanel} from './living-panel.mjs';
 import {agendaPanel} from './agenda-panel.mjs';
@@ -18,6 +22,14 @@ import {renderPlan,drawPlanFurniture,enablePlanDrag,planZoom,planPositionPicker}
 const $=id=>document.getElementById(id);
 const entryDiningArea=rooms.filter(room=>room.id==='foyer'||room.id==='dining').reduce((sum,room)=>sum+area(room),0);
 $('caption').textContent='两室一厅一厨一卫 · 玄关与餐厅约 '+entryDiningArea.toFixed(1)+' ㎡';
+const glass=$('glass-style'),glassKey='whalelife-home-glass-v1';
+function applyGlass(value){
+ glass.value=['liquid','frost'].includes(value)?value:'auto';
+ document.body.dataset.glass=glass.value;
+}
+try{applyGlass(localStorage.getItem(glassKey))}catch{applyGlass('auto')}
+glass.onchange=()=>{applyGlass(glass.value);try{localStorage.setItem(glassKey,glass.value)}catch{}};
+window.addEventListener('storage',e=>{if(e.key===glassKey)applyGlass(e.newValue)});
 const params=new URLSearchParams(location.hash.slice(1));
 let pref={};try{pref=JSON.parse(localStorage.getItem('whalelife-home-view')||'{}')||{}}catch{}
 let view=(params.get('view')??pref.view)==='2d'?'2d':'3d',opened=new Set(),roomReady=false;
@@ -40,8 +52,9 @@ import {householdPanel} from './household-panel.mjs';
 const primaryResident=resident(refreshResident);
 const house=household(primaryResident,refreshResident);
 const social=socialPanel(house);
+const climate=weatherPanel(()=>scene);
 touchPanel();
-const lights=circuitPanel(op=>live.send(op),()=>{scene?.tick();if(view==='2d')lights.evaluate(primaryResident.sample(),primaryResident.media().state==='playing',true)},()=>house.modelError?[]:[house.sample()]);
+const lights=circuitPanel(op=>live.send(op),()=>{scene?.tick();if(view==='2d')lights.evaluate(primaryResident.sample(),primaryResident.media().state==='playing',true)},()=>[house.modelError?null:house.sample(),scene?.player]);
 $('home-atmosphere').addEventListener('toggle',()=>lights.evaluate(primaryResident.sample(),primaryResident.media().state==='playing',true));
 everyActive(()=>{if(!document.hidden&&view==='2d')lights.evaluate(sampleHome(),primaryResident.media().state==='playing')},100);
 const prefKeys={period:'home-light-period-v1',lamps:'home-lamps-v1',routine:'home-autonomy-v1'};
@@ -71,7 +84,13 @@ $('resident-go').onsubmit=e=>{e.preventDefault();if(primaryResident.go($('reside
 document.addEventListener('pointerdown',e=>{if(!$('home-atmosphere').contains(e.target))$('home-atmosphere').open=false});
 $('home-atmosphere').addEventListener('keydown',e=>{if(e.key==='Escape'){$('home-atmosphere').open=false;$('home-atmosphere').querySelector('summary').focus()}});
 
-const updateCloset=closetPanel(primaryResident,house),updateAgenda=agendaPanel(primaryResident,house);
+let feedbackTimer;
+function feedback(text){
+ const line=$('command-feedback');clearTimeout(feedbackTimer);
+ line.textContent=text;
+ if(text)feedbackTimer=setTimeout(()=>line.textContent='',4600);
+}
+const updateCloset=closetPanel(primaryResident,house,feedback,()=>scene?.residentChanged(),other=>scene?.visibleWear(other)),updateAgenda=agendaPanel(primaryResident,house);
 const updateGuest=householdPanel(house,primaryResident,p=>{
  if(view==='2d')planCamera.locate(p.x,p.z);
  else if(scene){furnishings.tv.leaveFocus();$('wallmode').value='cut';scene.locate(p.x,p.z);render()}
@@ -104,18 +123,55 @@ function refreshResident(){
  if($('routine-state').textContent!==routineLine)$('routine-state').textContent=routineLine;
  let line=intent?'':loading?'正在同步主住户的位置…':life&&!connected?'生活日程 · 等待重新连接':!life?'生活日程未连接':'';
  if(!line&&p)line=movementLabel(p);
+ if(intent?.type==='wear'&&p?.leaving)line+=' · '+(primaryResident.destination()?.label||'换装');
+ if(roomReady)furnishings.refreshSeat();
+ $('plan-position').hidden=view!=='2d';
  $('resident-locate').hidden=!p||p.motion==='away';
  if(label.textContent!==line)label.textContent=line;
  if(life)label.title='精力 '+life.energy+' / 100 · 心情 '+life.mood+' / 100';else label.removeAttribute('title');
  if(view==='2d'){
-  drawResidentOnPlan($('plan'),p);drawResidentOnPlan($('plan'),house.sample(),true);
+  const other=house.sample();
+  drawResidentOnPlan($('plan'),p);drawResidentOnPlan($('plan'),other,true);
+  const positions=[p,other].map((v,i)=>{
+   const at=planPoint(v);
+   return at?(i?'同住者':'主住户')+'  X '+at.x.toFixed(3)+'   Z '+at.z.toFixed(3)+' m':'';
+  }).filter(Boolean).join('　');
+  const info=$('plan-position');
+  if(info.textContent!==positions)info.textContent=positions;
   if(awake()&&!document.hidden&&(p?.motion==='walk'||house.sample()?.motion==='walk'))residentTimer=setTimeout(refreshResident,70);
  }else scene?.residentChanged();
 }
 const planCamera=planZoom($('plan'),anchorPlan);
 const picker=planPositionPicker($('plan'),(item,onSurface)=>furnishings.blocked(item,onSurface));
 let queuedLayout,starting=true;
-const furnishings=furniture(state=>{scene?.setFurniture(state);if(view==='2d'){drawPlanFurniture($('plan'),state);anchorPlan()}},(dx,dz)=>view==='3d'&&scene?scene.groundDelta(dx,dz):{x:dx,z:dz},choosePosition,{write:command=>live.send(command),available:()=>!!scene,in3D:()=>view==='3d',face:faceTelevision,restore:()=>{document.querySelector('.viewer').classList.remove('tv-focused');scene?.restoreView()}},state=>{if(starting)queuedLayout=state;else {primaryResident.layout(state);house.setup(state)}},()=>primaryResident.interrupt());
+const furnishings=furniture(state=>{scene?.setFurniture(state);if(view==='2d'){drawPlanFurniture($('plan'),state);anchorPlan()}},(dx,dz)=>view==='3d'&&scene?scene.groundDelta(dx,dz):{x:dx,z:dz},choosePosition,{write:command=>live.send(command),available:()=>!!scene,in3D:()=>view==='3d',face:faceTelevision,restore:()=>{document.querySelector('.viewer').classList.remove('tv-focused');scene?.restoreView()}},state=>{if(starting)queuedLayout=state;else {primaryResident.layout(state);house.setup(state)}},()=>primaryResident.interrupt(),{
+ playerFeedback:feedback,
+ hasGuest:()=>house.state().visible&&!house.modelError,
+ sitPlayer(id){
+  const entering=!scene?.player,prior=view;
+  if(entering)enterFirst();
+  if(!scene?.player)return '请先进入第一视角。';
+  let reason=scene.sitPlayer(id);
+  if(reason?.startsWith('座位旁没有')){
+   const {items,assets}=furnishings.model(),seat=items.find(v=>v.id===id);
+   if(seat&&items.some(v=>v!==seat&&Math.hypot(seat.x-v.x,seat.z-v.z)<.5&&/靠垫|靠枕|抱枕|cushion|pillow/i.test(assets.find(a=>a.id===v.assetId)?.name)))
+    reason='座面被靠枕挡住，请先移开靠枕或换个座位。';
+  }
+  if(reason&&entering){$(prior==='2d'?'view2d':'view3d').click();feedback(reason)}
+  else if(!reason)feedback('正在走向座位，按移动键可以取消。');
+  return reason;
+ },
+ sit(id,other){
+  const actor=other?house:primaryResident,current=actor.sample(),who=other?'同住者':'主住户';
+  if(!current||current.motion==='away')return who+'不在家，暂时不能入座。';
+  if(current.support?.id===id&&current.motion==='sit'&&!current.leaving)return who+'已经在这里了。';
+  if(scene?.player?.seat===id&&scene.player.seatSingle)return '你正在使用这把椅子，请先起身。';
+  const otherPose=(other?primaryResident:house).sample();
+  if(otherPose?.support?.id===id&&!otherPose.sharedSeat)return '这把椅子已有人坐，请选择其他座位。';
+  if(!actor.sitOn(id))return '暂时不能入座，请检查座位占用、通道和住户状态。';
+  feedback(who+' · 正在前往座位');
+ }
+});
 livingPanel(primaryResident,furnishings.tv,()=>scene,house);
 enablePlanDrag($('plan'),furnishings);
 let page='furniture';
@@ -143,12 +199,13 @@ function showPage(name){
   $('tab-'+id).setAttribute('aria-pressed',String(page===id));
  }
  $('furniture-body').hidden=$('furniture-status').hidden=!['furniture','library'].includes(page);
- $('surface-status').hidden=page!=='materials';render();
+ $('surface-status').hidden=page!=='materials';$('furniture-panel').dataset.tab=page;render();
 }
 for(const b of document.querySelectorAll('.drawer-tabs button'))b.onclick=()=>showPage(b.id.slice(4));
 $('to-library').onclick=()=>showPage('library');
 $('edit-mode').onclick=$('end-edit').onclick=()=>{
  const next=!furnishings.editing();
+ if(next&&scene?.player)$('view3d').click();
  if(savingSurface||!furnishings.setEditing(next))return;
  primaryResident.edit(next);house.edit(next);if(!next)windowsPanel.reset();
  document.querySelector('.viewer').classList.toggle('editing',next);
@@ -166,6 +223,7 @@ const live=roomLive(state=>{
 },message=>{$('message').textContent=message});
 function faceTelevision(id){
  if(!scene)return;
+ if(scene.player)$('view3d').click();
  if(!$('furniture-panel').hidden)$('furniture-close').click();
  furnishings.dismiss();view='3d';document.querySelector('.viewer').classList.add('tv-focused');render();scene.faceScreen(id);
  document.querySelector('.viewport').focus({preventScroll:true});
@@ -189,19 +247,22 @@ function render(){
  const edit=furnishings.editing(),enabled=edit&&revision>=0&&!savingSurface;
  const drawing=windowsPanel.display(look,enabled,page==='windows'&&edit);
  primaryResident.windows(look.windows);
- $('edit-hint').textContent=!edit?'浏览中 · 开启编辑后可布置房屋。':
-  ({furniture:'编辑中 · 拖动家具移动，点选后可旋转或锁定。',library:'编辑中 · 先选素材，再选摆放位置。',windows:'编辑中 · 保存后生效，结束编辑会取消预览。',materials:'编辑中 · 选择房间后点击材质即可保存。'})[page];
- $('to-library').textContent=edit?'＋ 从素材库摆放家具':'查看素材库';
+ $('edit-hint').textContent=!edit?'浏览模式 · 打开编辑后可调整布置':
+  ({furniture:'拖动家具可移动，选中后可旋转或锁定',library:'选择素材后，点「摆放」指定位置',windows:'编辑中 · 保存后生效，结束编辑会取消预览。',materials:'先选应用范围，点击样本即保存'})[page];
+ $('to-library').textContent=edit?'从素材库添加家具':'查看素材库';
  displayMaterials(look,enabled);
- const flat=view==='2d', wall=$('wallmode').value;
+ const flat=view==='2d',wall=$('wallmode').value,inside=!!scene?.player&&!flat;
+ $('view-first').setAttribute('aria-pressed',String(inside));
+ $('view-first').disabled=!scene||edit||choosing;
  $('stage').hidden=flat; $('plan').hidden=!flat; $('left').hidden=$('right').hidden=flat; $('wallmode').hidden=flat;
- $('view2d').setAttribute('aria-pressed',flat); $('view3d').setAttribute('aria-pressed',!flat);
+ $('view2d').setAttribute('aria-pressed',flat); $('view3d').setAttribute('aria-pressed',!flat&&!inside);
  const shown=effectiveDoors(),allOpen=shown.size===doorLeaves.length;
  $('doors').disabled=!roomReady;
  $('doors').setAttribute('aria-pressed',allOpen?'true':shown.size?'mixed':'false');
  $('doors').textContent=allOpen?'门扇打开':shown.size?'部分门打开':'门扇关闭';
  $('doors').title=allOpen?'关闭全部门':'打开全部门';
  $('status').textContent=savingSurface?'保存中':readNotice?'未同步':revision<0?'连接中':'已同步';
+ $('status').toggleAttribute('data-ok',!savingSurface&&!readNotice&&revision>=0);
  $('message').textContent=[readNotice,graphicsNotice].filter(Boolean).join(' ');
  scene?.show(!flat); scene?.setView(wall,shown); scene?.update(drawing);
  if(flat){furnishings.tv.leaveFocus();renderPlan($('plan'),drawing,shown,toggleDoor,edit&&!choosing?selectWindow:null);drawPlanFurniture($('plan'),furnishings.model());picker.redraw();anchorPlan()}
@@ -260,8 +321,19 @@ $('resident-locate').onclick=()=>{
  if(view==='2d')planCamera.locate(p.x,p.z);
  else if(scene){furnishings.tv.leaveFocus();$('wallmode').value='cut';scene.locate(p.x,p.z);render()}
 };
-$('view2d').onclick=()=>{view='2d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
-$('view3d').onclick=()=>{view='3d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
+function enterFirst(reset=false){
+ if(!scene||choosing||furnishings.editing())return;
+ if(!$('watch-chat').hidden)$('watch-leave').click();
+ if(!$('furniture-panel').hidden)$('furniture-close').click();
+ furnishings.tv.leaveFocus();furnishings.dismiss();
+ if(!scene.walk(reset)){feedback('玄关周围没有足够空间，请先检查家具布置。');return}
+ view='3d';render();document.querySelector('.viewport').focus({preventScroll:true});
+}
+$('view-first').onclick=()=>{if(scene?.player)$('first-options').open=!$('first-options').open;else enterFirst()};
+$('first-reset').onclick=()=>enterFirst(true);
+$('first-exit').onclick=()=>$('view3d').click();
+$('view2d').onclick=()=>{scene?.endWalk();view='2d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
+$('view3d').onclick=()=>{scene?.endWalk();view='3d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
 function changeDoors(next,id,open){
  if(!roomReady)return;
  if(privacy&&(id==='all'||id==='bath'))doorReleased=true;
@@ -289,14 +361,19 @@ progress('准备房间与材质…',7);
 function applyLayout(){
  starting=false;if(queuedLayout){primaryResident.layout(queuedLayout);house.setup(queuedLayout);queuedLayout=null}
 }
+installJournal();
 const stateSync=stateClient(primaryResident,house,lights,furnishings.tv,refreshResident,other=>scene?.visibleWear(other));
+installDialogue(()=>{
+ const eye=scene?.player;
+ return eye?{room:playerRoom(eye),seated:eye.stage==='seated'}:null;
+});
 const settingsReady=read();
 try{
  const {studio,readWindowLight,earlySource}=await import('./scene.mjs');
  const source=earlySource(house);
  const [baked]=await Promise.all([readWindowLight(),settingsReady,furnishings.initial]);
  await checkpoint();
- scene=studio($('stage'),look,furnishings,toggleDoor,baked,sampleHome,lights,house,source);scene.setFurniture(furnishings.model());scene.atmosphere($('home-period').value,$('home-lamps').value);furnishings.tv.sceneReady();
+ scene=studio($('stage'),look,furnishings,toggleDoor,baked,sampleHome,lights,house,source);scene.environment(climate());scene.setFurniture(furnishings.model());scene.atmosphere($('home-period').value,$('home-lamps').value);furnishings.tv.sceneReady();
  render();
  await scene.prepare(async()=>{await Promise.all([primaryResident.initial,house.ready]);applyLayout();await stateSync.start();return primaryResident.arrivalWear()});
 }catch(error){

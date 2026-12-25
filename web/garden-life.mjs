@@ -46,7 +46,8 @@ export function groundPose(p,nav){
  const floor=nav.floorAt;
  p.floorAt=floor;p.nearby=nav.nearby(p.x,p.z);
  p.floor=floor(p.x,p.z);
- p.lane=nav.lane?.(p,nav.margin)??null;
+ // Reservation paths already start at the offset foot contact.
+ p.lane=p.yielding?null:nav.lane?.(p,nav.margin)??null;
  if(p.z>12.36){
   p.room='garden';
   if(p.motion==='walk'){
@@ -174,6 +175,14 @@ export function gardenRoute(start,goal,indoor,person,stroll){
  const anchor=pt(inside.x,inside.z),gateway={...inside,room:'foyer',anchor};
  if(!indoor.safe(inside,portal))return null;
  if(from){
+  // On the single-file steps the nearest survey point may be behind
+  // the walker by a few millimetres. Never ask for two 180° pivots
+  // there when resuming after yielding. Keep every tread ahead.
+  if(Math.abs(start.x-portal.x)<.20&&start.z<=outlet.z){
+   if(going)return [start,...stairs.filter(p=>p.z>start.z+.001),...outbound(goal),goal.anchor||goal];
+   const tail=stroll?stroll(inside):indoor.route(inside,goal,person);
+   return tail&&[start,...stairs.filter(p=>p.z<start.z-.001).reverse(),inside,...tail];
+  }
   const back=returnPath(start);
   if(!back)return null;
   if(!going){

@@ -52,7 +52,8 @@ export function screenPose(panel,matrix){
 export function projectScreen(pose,camera,stage,obscured){
  if(!pose)return null;
  const {center,right,up,normal}=pose;
- if(camera.getWorldDirection(new T.Vector3()).dot(normal)>-.035)return null;
+ const facing=camera.isPerspectiveCamera?center.clone().sub(camera.position).normalize():camera.getWorldDirection(new T.Vector3());
+ if(facing.dot(normal)>-.035)return null;
  const corner=(x,y)=>center.clone().addScaledVector(right,x).addScaledVector(up,y);
  const points=[corner(-1,1),corner(1,1),corner(-1,-1),corner(1,-1)];
  const ns=points.map(p=>p.clone().project(camera));
@@ -60,6 +61,19 @@ export function projectScreen(pose,camera,stage,obscured){
  if([center,...points].some(obscured))return null;
  const [a,b,c]=ns.map(p=>({x:(p.x+1)*stage.clientWidth/2,y:(1-p.y)*stage.clientHeight/2}));
  const w=1024,h=Math.max(1,Math.round(w*up.length()/right.length()));
+ if(camera.isPerspectiveCamera){
+  // Project in homogeneous coordinates for a travelling eye. Dividing by W
+  // at each pixel keeps the far edge of an oblique iframe on its bezel.
+  const [o,u,v]=points.map(p=>{
+   const k=new T.Vector4(p.x,p.y,p.z,1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+   return k.set((k.x+k.w)*stage.clientWidth/2,(k.w-k.y)*stage.clientHeight/2,0,k.w);
+  });
+  const m=new T.Matrix4();
+  u.sub(o).multiplyScalar(1/w).toArray(m.elements,0);
+  v.sub(o).multiplyScalar(1/h).toArray(m.elements,4);
+  o.toArray(m.elements,12);
+  return {w,h,transform:'matrix3d('+m.elements.join(',')+')'};
+ }
  return {w,h,transform:'matrix('+[(b.x-a.x)/w,(b.y-a.y)/w,(c.x-a.x)/h,(c.y-a.y)/h,a.x,a.y].join(',')+')'};
 }
 
@@ -105,7 +119,7 @@ export function televisionSurface(scene,requestDraw){
   const {center,right,up,normal}=pose;
   plane.matrix.makeBasis(right,up,normal).setPosition(center);
   plane.matrixWorldNeedsUpdate=true;
-  plane.visible=camera.getWorldDirection(direction).dot(normal)<-.015;
+  plane.visible=(camera.isPerspectiveCamera?direction.subVectors(center,camera.position).normalize():camera.getWorldDirection(direction)).dot(normal)<-.015;
   return true;
  }
  const direction=new T.Vector3();

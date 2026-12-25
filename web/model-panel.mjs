@@ -22,7 +22,7 @@ function modal(cls,label,html,lock=false){
 const at=(d,name)=>d.querySelector('[data-do="'+name+'"]');
 function guide(next){
  const notes=[
-  ['逛逛房间','拖动旋转视角，滚轮缩放，按住中键平移。点门开关，点住户摸头或戳脸。布置家具要先开启编辑。'],
+  ['逛逛房间','拖动旋转视角，滚轮缩放，按住中键平移。点门开关，点住户摸头或戳脸。切到「第一视角」可用 WASD 走动，在「我的视角」中导入自己的模型。布置家具要先开启编辑。'],
   ['安排今天','「生活日程」可增减今日安排。进入「日程设置」调整活动时长、频率和每位住户的偏好。'],
   ['邀请同住者','在「住户」选择常驻或做客。关掉页面后，只要主实例和插件仍在运行，后台作息就能继续。'],
   ['和住户聊天','问“你在哪，在做什么？”模型可调用 home_now 查询现场。QQ 需先接通对应渠道并开放工具权限。'],
@@ -82,8 +82,11 @@ async function imageData(f){
 const required='<h3>需要的东西</h3><ul><li>单个 <b>GLB 2.0 · ≤ 64 MiB</b>，网格、骨架和贴图一起导出。建议嵌入 PNG / JPG，不读取外置文件。</li><li>一套 Mixamo 人形骨架。保留 Hips、Spine、Head 和左右 Arm、ForeArm、Hand、UpLeg、Leg、Foot。支持 mixamorig: 前缀。</li><li>直立 T 姿或 A 姿，手和头须有蒙皮权重。可选 Blink、EyeBlinkLeft / Right、Smile。没有闭眼通道时用头部小动作，不要求额外眼睑贴图。</li><li>请先导入完整角色。独立套装和鞋子请在「我的衣柜」中按角色试穿和添加。</li></ul>';
 const tips='<h3>注意事项</h3><ul><li>Y 轴向上，正面朝 +Z，原点尽量在双脚之间。脚底自动贴地，身高可调 72%–104%，建议从 100% 或 87% 开始。</li><li>建议单人 10 万三角面内、材质不超过 8 个、贴图 2K。高面数和 8K 贴图会增加加载时间、显存与帧耗。</li><li>复用行走、坐卧动作及轻量避让。长发、宽袖和长裙仍可能穿插，请核对侧面、坐姿与闭眼效果。</li><li>仅保存在本机用户目录 WhaleLife / home-models，不上传第三方，不随插件打包。请只导入你有权使用的模型。</li></ul>';
 
-function editor(profile,updated,record=null){
- const editing=!!record,title=editing?'编辑模型':'添加模型';
+export function addPlayerModel(profile,updated){
+ editor(profile,updated,null,true);
+}
+function editor(profile,updated,record=null,player=false){
+ const editing=!!record,title=player?'导入我的形象':editing?'编辑模型':'添加模型';
  const d=modal('hm-editor',title,'<header><div><div class="hm-eye">模型管理　 /　'+(editing?'本地角色':'自定义导入')+'</div><h2>'+title+'</h2></div>'+button('取消','cancel')+'</header>'+
  '<div class="hm-columns"><form><div class="hm-upload"><div class="hm-preview">选择文件后<br>在这里预览</div><div>'+(editing?'<b>本地模型</b>':'<label class="hm-file">选择 GLB 文件<input id="hm-file" type="file" accept=".glb"></label>')+'<div class="hm-meta">自包含 GLB · 最大 64 MiB</div></div></div>'+
  '<label>角色名称 <em>必填</em><input name="title" required maxlength="32" placeholder="给角色起个名字" value="'+esc(record?.name)+'"></label>'+
@@ -92,6 +95,14 @@ function editor(profile,updated,record=null){
  '<details '+(editing?'open':'')+'><summary>选填 · 头像、简介和对话人格</summary><label>头像<input name="portrait" type="file" accept="image/png,image/jpeg,image/webp"></label><label>简介<input name="note" maxlength="140" value="'+esc(record?.note)+'"></label><label>关联人格标识<input name="persona" maxlength="96" placeholder="留空沿用实例当前设置" value="'+esc(record?.persona)+'"></label><p>填写后仅匹配的人格能查询该住户状态。同住者需与已配对人格一致，不会自动切换宿主人格。</p></details>'+
  '</form><section>'+required+tips+'</section></div><footer><span class="hm-message" role="status"></span>'+button(editing?'保存修改':'保存并应用','submit','hm-primary')+'</footer>');
  const form=d.querySelector('form'),fields=form.elements,box=d.querySelector('.hm-preview'),meta=d.querySelector('.hm-meta'),submit=at(d,'submit');
+ if(player){
+  // Keep both household assignments untouched, even after a revision conflict.
+  fields.role.value='';fields.role.closest('label').hidden=true;
+  fields.height.closest('label').hidden=true;form.querySelector('details').hidden=true;
+  at(d,'submit').textContent='加入角色库并使用';
+  d.querySelector('section').innerHTML=required.replace('请先导入完整角色。独立套装和鞋子请在「我的衣柜」中按角色试穿和添加。','请导入完整着装的人形。玩家视角只使用模型本身的外观。')+
+   tips.replace('脚底自动贴地，身高可调 72%–104%，建议从 100% 或 87% 开始。','可在「我的视角」中调节眼睛高度。').replace('复用行走、坐卧动作及轻量避让。长发、宽袖和长裙仍可能穿插，请核对侧面、坐姿与闭眼效果。','第一视角隐藏头部，低头可以看见身体。宽袖、长裙或复杂发饰可能发生穿插。');
+ }
  const range=()=>form.querySelector('output').textContent=fields.height.value+'%  ·  约 '+Math.round(fields.height.value*1.48)+' cm';
  range();if(!editing)fields.role.onchange=()=>{fields.height.value=fields.role.value==='companion'?87:100;range()};
  fields.height.oninput=range;
@@ -130,13 +141,18 @@ function editor(profile,updated,record=null){
    let result;
    if(editing)result=await request('household',{...meta,id:record.id,revision:profile.revision,op:'edit'});
    else{
-    const header=new TextEncoder().encode(JSON.stringify({...meta,role:fields.role.value}));
+    const header=new TextEncoder().encode(JSON.stringify({...meta,role:player?'':fields.role.value}));
     const res=await fetch('./avatar?revision='+profile.revision+'&meta='+header.length,{method:'POST',headers:{'Content-Type':'model/gltf-binary'},body:new Blob([header,file]),signal:AbortSignal.timeout(90000)});
     result=await res.json();if(!res.ok)throw Object.assign(Error(result.error||'保存失败'),{current:result.current});
    }
-   d.close();updated(result,'已保存「'+name+'」');
+   d.close();
+   if(player){
+    const ids=new Set(profile.models.filter(m=>!m.missing).map(m=>m.id));
+    const added=result.models.find(m=>!m.missing&&!ids.has(m.id));
+    notifyHousehold(result.revision);updated(result,added?.id);
+   }else updated(result,'已保存「'+name+'」');
   }catch(e){
-   if(e.current){profile=e.current;updated(profile,e.message)}
+   if(e.current){profile=e.current;updated(profile,player?null:e.message)}
    cardMessage(d,e.message,true);
   }finally{saving=false;form.inert=false;submit.disabled=at(d,'cancel').disabled=false}
  };

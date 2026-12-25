@@ -4,7 +4,7 @@ import {recovery} from './model-cache.mjs';
 
 // Reuse both colour and depth while the camera rests. The dynamic pass
 // still depth-tests against the room. Keep layer 0 intact for picking.
-export function roomFrame(renderer,scene,camera,actor){
+export function roomFrame(renderer,scene,baseCamera,actor){
  const plate=new T.Scene(),screen=new T.Camera();
  const copy=new T.ShaderMaterial({
   uniforms:{image:{value:null},depth:{value:null}},depthFunc:T.AlwaysDepth,toneMapped:false,
@@ -16,11 +16,12 @@ export function roomFrame(renderer,scene,camera,actor){
  function invalidate(){valid=false;changed=performance.now()}
  renderer.domElement.addEventListener('webglcontextrestored',()=>{checked=false;invalidate()});
  function layers(o,moving=false){
-  moving=moving||o===actor||o.userData.housemate||o.userData.tvPicture||o.userData.movingDoor||o.userData.typingOffset||o.morphTargetInfluences?.length||o.material?.transparent;
+  moving=moving||o===actor||o.userData.playerBody||o.userData.housemate||o.userData.tvPicture||o.userData.movingDoor||o.userData.typingOffset||o.morphTargetInfluences?.length||o.material?.transparent;
   o.layers.mask=o.isLight?7:moving?5:3;
   for(const child of o.children)layers(child,moving);
  }
- function draw(view,animate,first=false){
+ function draw(view,animate,first=false,eye){
+  const camera=eye||baseCamera;
   const {width:w,height:h}=renderer.domElement;
   if(view!==key||renderer.shadowMap.needsUpdate){invalidate();key=view}
   if(w*h>8000000||!animate||(!first&&performance.now()-changed<110)||!renderer.capabilities.isWebGL2||failed){

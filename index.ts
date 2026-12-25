@@ -10,6 +10,7 @@ import { normalizeLook } from "./web/house.mjs";
 import { surfaces } from "./web/material-samples.mjs";
 import {mediaRoutes} from './living-media.mjs';
 import { bilibiliRoutes } from "./bilibili.ts";
+import {body as chatBody,reply as chatReply,createDialogue} from './bridge-peer.ts';
 import {createBridge} from './bridge.ts';
 import {modelStore} from './model-store.ts';
 import {household} from './household.ts';
@@ -23,8 +24,10 @@ const base = "/plugins/home/";
 import {hdIndex} from './web/hd-index.mjs';
 import {starterIndex} from './web/starter-index.mjs';
 const routes: Record<string,string> = {"routine-config.mjs":"routine-config.mjs","routine-panel.mjs":"routine-panel.mjs","home-state.mjs":"home-state.mjs","studio":"studio.html","preferences":"preferences.html","preferences.mjs":"preferences.mjs","sun.mjs":"sun.mjs","studio.css":"studio.css","house.mjs":"house.mjs","scene.mjs":"scene.mjs","app.mjs":"app.mjs","plan.mjs":"plan.mjs","vendor/three.mjs":"vendor/three.mjs","layout.mjs":"layout.mjs","furniture-view.mjs":"furniture-view.mjs","furniture.mjs":"furniture.mjs","furniture-images.mjs":"furniture-images.mjs"};
-for(const file of ["watch-gesture.mjs","motion-blend.mjs","motion-gestures.mjs","motion-props.mjs","routine-items.mjs","watch-frames.mjs","watch-controls.mjs","bridge-panel.mjs","household.mjs","household-panel.mjs","guest-model.mjs","roommates.mjs","entry.mjs","home-runtime.mjs","model-cache.mjs","home-circuits.mjs","home-habits.mjs","zone-light.mjs","room-irradiance.mjs","touch-panel.mjs","resident.mjs","resident-activity.mjs","resident-path.mjs","resident-model.mjs","room-live.mjs","tv-browse.mjs","display-glb.mjs","display-model.mjs","texture-worker.mjs","finish-worker.mjs","display-worker.mjs","tv-panel.mjs","collision.mjs","pointer.mjs","device.mjs","television.mjs","architectural-materials.mjs","material-samples.mjs","material-panel.mjs","glb-model.mjs","glb-format.mjs","meshopt-worker.mjs","vendor/BufferGeometryUtils.mjs","vendor/DRACOLoader.mjs","vendor/GLTFLoader.mjs","vendor/SkeletonUtils.mjs","vendor/meshopt_decoder.mjs","vendor/draco_decoder.js"])routes[file]=file;
+for(const file of ["watch-gesture.mjs","motion-blend.mjs","motion-gestures.mjs","motion-props.mjs","routine-items.mjs","watch-frames.mjs","watch-controls.mjs","bridge-panel.mjs","household.mjs","household-panel.mjs","guest-model.mjs","roommates.mjs","passage.mjs","entry.mjs","home-runtime.mjs","model-cache.mjs","home-circuits.mjs","home-habits.mjs","zone-light.mjs","room-irradiance.mjs","touch-panel.mjs","resident.mjs","resident-activity.mjs","resident-path.mjs","resident-model.mjs","room-live.mjs","tv-browse.mjs","display-glb.mjs","display-model.mjs","texture-worker.mjs","finish-worker.mjs","display-worker.mjs","tv-panel.mjs","collision.mjs","pointer.mjs","device.mjs","television.mjs","architectural-materials.mjs","material-samples.mjs","material-panel.mjs","glb-model.mjs","glb-format.mjs","meshopt-worker.mjs","vendor/BufferGeometryUtils.mjs","vendor/DRACOLoader.mjs","vendor/GLTFLoader.mjs","vendor/SkeletonUtils.mjs","vendor/meshopt_decoder.mjs","vendor/draco_decoder.js"])routes[file]=file;
+for (const file of ["player-talk.mjs","player-seat.mjs","first-person.css","first-person.mjs","first-walk.mjs","first-body.mjs","dialogue.mjs","dialogue.css","liquid.css","studio-shelf.mjs","journal.mjs","journal.css","home-weather.mjs","patio.mjs","weather-panel.mjs","weather.css"])routes[file]=file;
 for (const [id,{detail}] of Object.entries(surfaces)) {
+  if (id==="liquid") continue; // Generated in the renderer, including its swatch.
   for(const suffix of [id+"-color",id+"-sample",detail+"-normal",detail+"-rough"]){
     const file="surfaces/"+suffix+".webp";routes[file]=file;
   }
@@ -136,7 +139,22 @@ export function apply(ctx:Context) {
   const changed=roomChanges(ctx);
   const readLayout=furnitureRoutes(ctx,changed);
   const bridge=createBridge(ctx,guestTask);
-  createResidents(ctx,life,guestTask,bridge,readLayout);
+  const residents=createResidents(ctx,life,guestTask,bridge,readLayout);
+  const dialogue=createDialogue(ctx,residents.read,()=>guestTask.selected?.(false)?.persona);
+  ctx.web.api(base+'dialogue',async(req,res,{signal})=>{
+    let cmd;
+    try{cmd=await chatBody(req,8192)}catch{return chatReply(res,{error:'需要有效的对话请求'},400)}
+    if(!['primary','companion'].includes(cmd?.resident)||!['open','send','poll','stop','recent'].includes(cmd?.op)||cmd.op==='recent'&&cmd.resident!=='primary')
+      return chatReply(res,{error:'请确认对话对象和操作'},400);
+    try{
+      await residents.ready;
+      signal.throwIfAborted();
+      const value=cmd.resident==='companion'?await bridge.dialogue(cmd,signal):await dialogue(cmd);
+      chatReply(res,value);
+    }catch{
+      chatReply(res,{error:cmd.resident==='companion'?'同住者暂时离线，未转发给主住户':'暂时无法连接主会话，请稍后再试'});
+    }
+  });
   bilibiliRoutes(ctx);mediaRoutes(ctx,bridge);
   async function load() {
     const value=await ctx.config.read("house.json");

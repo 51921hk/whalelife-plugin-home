@@ -88,9 +88,9 @@ export function residentExpression(template,face=null){
   yaw=T.MathUtils.lerp(yaw,clamp(cameraYaw,-.69,.69),look);
   pitch=T.MathUtils.lerp(pitch,-clamp(view?.el??0,0,.49),look);
   roll+=look*.082;
-  if(p.peerLook&&!p.touch&&!walking&&!p.handset&&!p.watchTV){
+  if(p.peerLook&&!p.touch&&(!walking||p.passing)&&!p.handset&&!p.watchTV){
    const target=angle(Math.atan2(p.peerLook.x-p.x,p.peerLook.z-p.z)-facing);
-   yaw=clamp(target,-.62,.62);pitch=p.peerLook.pitch;roll=.035*Math.sign(target);
+   yaw=walking?clamp(target,-.32,.32):clamp(target,-.62,.62);pitch=p.peerLook.pitch;roll=.035*Math.sign(target);
   }
   const age=p.touchAge??0;
   const response=p.touch?smoothstep(age,0,.24)*(1-smoothstep(age,.98,1.92)):0;

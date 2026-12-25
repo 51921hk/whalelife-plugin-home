@@ -2,6 +2,7 @@
 // 主住户的生活 —— 精力 / 心情 / 睡眠 / 位置 / 今日日程 / 日记
 // 数据落在 data/life/state.json，并额外写一份 data/life/prompt.txt 供其它插件注入提示词
 import fs from 'node:fs';
+import {hours} from '../web/routine-config.mjs';
 import {metabolism} from './body-clock.mjs';
 import {agendaService} from './agenda-service.mjs';
 import {publicAgenda} from './agenda.mjs';
@@ -160,7 +161,7 @@ function tick(s: LifeState) {
   const elapsed = Number.isFinite(last) ? (Date.now() - last) / 60000 : 1;
   const minutes = Math.max(0, Math.min(15, elapsed));
 
-  metabolism(s,agenda.current().active,now);
+  metabolism(s,agenda.current().active,now,true,agenda.policy());
 
   // 日程：跨天重排
   const d = today(now);
@@ -207,7 +208,7 @@ export function startLife(ctx) {
   async function fireBedtime(s: LifeState) {
     const now = new Date();
     const h = hourOf(now);
-    const lateNight = h >= 23 || h < 2;          // 23:00 到凌晨 2 点之间都算"该睡了"
+    const lateNight = h >= hours(agenda.policy())[2] || h < 2;
     if (!lateNight) return;
     // 凌晨 0-2 点仍归到前一天，避免同一晚问两次
     const base = new Date(now);

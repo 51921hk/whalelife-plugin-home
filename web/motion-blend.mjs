@@ -75,7 +75,7 @@ export function motionSlot(p,talk=false){
   if(p.kind==='desk'&&/电脑|游戏|galgame/i.test(p.label))return 'type';
   return 'sit';
  }
- if((p.kind==='meet'||p.greeting)&&(p.age??0)<2.25)return 'wave';
+ if(p.hello||(p.kind==='meet'||p.greeting)&&(p.age??0)<2.25)return 'wave';
  if(!p.handset&&!p.worktop&&['idle','living','rest','stroll','relax','wait','sofa','room',undefined].includes(p.kind)&&p.age>22&&p.age%63>=23&&p.age%63<31.7)return 'stretch';
  return 'idle';
 }

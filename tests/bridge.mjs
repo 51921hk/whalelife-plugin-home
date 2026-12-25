@@ -138,6 +138,15 @@ try{
  assert.equal((await watch.speak(sofa,signal)).line,'reply from alternate');
  assert.deepEqual(events.slice(beforeSolo).map(e=>e.id),['alternate','alternate']);
  assert.match(events.at(-1).text,/^（陪看：你和玩家/);
+ const pane=await bridge.dialogue({op:'open'},signal);
+ assert.ok(pane.key);assert.deepEqual(pane.rows,[]);
+ const msg={op:'send',key:pane.key,id:'12345678-1234-4abc-8701-123456789abc',text:'走到哪里了？'};
+ await bridge.dialogue(msg,signal);
+ const turn=await bridge.dialogue({op:'poll',key:pane.key},signal);
+ assert.equal(turn.turn.state,'done');assert.equal(turn.turn.answer,'reply from alternate');
+ assert.equal(events.at(-1).id,'alternate');assert.equal(events.at(-1).text,msg.text);
+ const count=events.length;
+ await bridge.dialogue(msg,signal);assert.equal(events.length,count);
  await stop();
  assert(!(await api()).online);
  const n=events.length;
