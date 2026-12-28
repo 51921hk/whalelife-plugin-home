@@ -1,11 +1,12 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import * as T from './vendor/three.mjs';
 import {awake} from './home-runtime.mjs';
+import {streetName} from './street-map.mjs';
 import {roomAt} from './resident-path.mjs';
 import {physical,present} from './roommates.mjs';
 
 export function withinReach(eye,p){
- if(!eye||!present(p)||p.motion==='lie'||p.sleeping||p.leaving||p.entryAction||p.outing||
+ if(!eye||!present(p)||p.motion==='lie'||p.sleeping||p.leaving||p.entryAction||p.outing&&!streetName(p)||
     ['bathroom','wash','wardrobe','shoes','groom'].includes(p.kind))return false;
  const a=physical(p),room=roomAt(a.x,a.z);
  if(room==='bath'||room==='utility')return false;

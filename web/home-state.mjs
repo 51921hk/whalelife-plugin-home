@@ -1,11 +1,13 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {rooms} from './house.mjs';
+import {streetName,withinMap} from './street-map.mjs';
 import {roomAt} from './resident-path.mjs';
 import {names,sofaMode} from './routine-items.mjs';
-import {physical} from './roommates.mjs';
+import {physical,sweptDistance} from './roommates.mjs';
+import {coreRadius} from './resident-space.mjs';
 import {seconds} from './routine-config.mjs';
 import {circuitFor,zones} from './home-circuits.mjs';
-import {awake,everyActive,consumeTransfer} from './home-runtime.mjs';
+import {awake,everyActive,consumeTransfer,clientId} from './home-runtime.mjs';
 
 export const manualQuietSeconds=12;
 // Dates cross the scene boundary in milliseconds. Never renew an existing
@@ -17,7 +19,7 @@ export function manualDeadline(until,now){
 export const duration=a=>a.duration??seconds(a);
 const verbs={phoneRead:'用手机看小说',phoneBili:'用手机浏览B站',phoneChat:'查看群消息',sofa:'坐着休息',seat:'坐着休息',meal:'用餐',desk:'使用电脑',
  cook:'做料理',wash:'洗漱',groom:'镜前整理头发',bathroom:'使用卫生间',entryMirror:'整理仪容',shoes:'换鞋',wardrobe:'整理衣物',bath:'洗澡',
- tidy:'收拾房间',window:'看窗外',terrace:'坐在长凳上休息',bed:'躺着休息',nap:'午睡',sleep:'睡觉',tv:'看电视',walk:'走路',stroll:'在屋里散步',garden:'在庭院散步',
+ tidy:'收拾房间',window:'看窗外',terrace:'坐在长凳上休息',bed:'躺着休息',nap:'小憩',sleep:'睡觉',tv:'看电视',walk:'走路',stroll:'在屋里散步',garden:'在庭院散步',
  idle:'休息',away:'不在家',rising:'起身',sitting:'坐下',lying:'躺下',blocked:'等通道让开',pause:'等你安排',doorstep:'经过门口',tvPick:'选片'};
 export function clean(v,n=64){
  return typeof v==='string'?v.replace(/https?:\/\/\S+|[a-z]:[\\/]\S+|[\x00-\x1f<>（）]/gi,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
@@ -50,8 +52,8 @@ export function locationName(p,room,kind){
  return raw;
 }
 export function capture(p){
- if(!p||![p.x,p.z].every(Number.isFinite)||Math.abs(p.x)>32||Math.abs(p.z)>32)return null;
- const q=top(p,'x z yaw kind entryAction room motion pose place label transfer leaving age habit habitKind blocked yielding sleeping handset watchTV activityToken sharedSeat mirror greeting spent waitMeal sofaMode');
+ if(!withinMap(p))return null;
+ const q=top(p,'x z yaw kind entryAction room motion pose place label transfer leaving age habit habitKind blocked yielding sleeping handset watchTV motionId activityToken sharedSeat mirror greeting spent waitMeal sofaMode outing');
  for(const key of ['stand','lookAt','worktop','keyboard','lane','support','head','foot']){
   if(p[key]&&typeof p[key]==='object')q[key]=top(p[key],'id name x y z w h d yaw angle rotation dx dz top front depth width height assetId');
  }
@@ -68,8 +70,9 @@ export function planPoint(p){
 }
 export function describe(residentId,p,channel,lights,media,screen,previous,now,doing){
  const away=!p||p.motion==='away',point=away?null:physical(p);
- const roomId=away?'away':roomAt(point.x,point.z)||(point.x<0||point.z<0||point.z>12.54||point.x>19.98?'garden':'passage');
- const room=rooms.find(r=>r.id===roomId)?.name||({garden:'庭院',away:'屋外',passage:'过道'})[roomId];
+ const street=streetName(point);
+ const roomId=away?'away':street?'street':roomAt(point.x,point.z)||(point.x<0||point.z<0||point.z>12.54||point.x>19.98?'garden':'passage');
+ const room=street||rooms.find(r=>r.id===roomId)?.name||({garden:'庭院',away:'屋外',passage:'过道'})[roomId];
  const moving=p?.motion==='walk',mounted=['sit','lie'].includes(p?.motion);
  const transferring=mounted&&(p.transfer??1)<1;
  const at=!away&&!moving&&!transferring&&!p.leaving&&!p.blocked;
@@ -82,6 +85,9 @@ export function describe(residentId,p,channel,lights,media,screen,previous,now,d
  if(moving&&((kind==='garden'&&roomId!=='garden')||(kind==='stroll'&&roomId==='garden')))kind='walk';
  if(kind==='garden'&&!moving)kind='idle';
  if(kind==='stroll'&&!moving)kind='idle';
+ // A plain move uses the room id as its kind. Keep the actual target for
+ // the privacy lock, and report showering only for an explicit activity.
+ if(kind==='bath'&&!/洗澡|淋浴/.test(p.label))kind=/洗脸|洗漱/.test(p.label)?'wash':'idle';
  if(!Object.hasOwn(verbs,kind))kind='idle';
  if(at&&p.kind==='living'&&doing?.kind==='tvPick'&&p.label===doing.title)kind='tvPick';
  if(at&&doing?.kind==='tidy'&&doing.title===p.label)kind='tidy';
@@ -105,12 +111,14 @@ export function describe(residentId,p,channel,lights,media,screen,previous,now,d
    moving&&['stroll','garden'].includes(doing.kind)&&kind===doing.kind);
  if(at&&doing?.kind==='nap'&&p.kind==='bed'&&p.activityToken===doing.token)kind='nap';
  const mode=kind==='sofa'?sofaMode(p):null,waitMeal=kind==='meal'&&!!p.waitMeal;
- const action=custom?clean(doing.title,40):waitMeal?'等开饭':mode==='read'?'坐着看书':verbs[kind];
+ const noon=kind==='nap'&&[11,12,13,14].includes(new Date(now).getHours());
+ const action=custom?clean(doing.title,40):waitMeal?'等开饭':mode==='read'?'坐着看书':noon?'午睡':verbs[kind];
  if(custom)content=clean(doing.thought,96);
  const location=!furniture||furniture===room?room:furniture.startsWith(room)?furniture:room+'的'+furniture;
  const description=away?action:kind==='terrace'&&!custom?'在庭院的露台长凳上休息':'在'+location+(custom?'，正在'+action:kind==='stroll'||kind==='garden'?'散步':action);
  const zone=circuitFor(roomId),wear=p?.wear||{};
- const continuing=previous&&previous.kind===kind&&previous.action===action&&(moving||previous.roomId===roomId&&previous.place===place)&&
+ const continuing=previous&&previous.kind===kind&&
+   (previous.action===action||kind==='nap'&&!custom&&['午睡','小憩'].includes(previous.action)&&previous.startedAt===doing?.beganAt)&&(moving||previous.roomId===roomId&&previous.place===place)&&
    (kind!=='tv'||previous.content===content);
  const transient=v=>['walk','sitting','rising','lying','blocked','doorstep','pause'].includes(v.kind);
  const ended=previous&&!continuing&&!transient(previous)&&previous.kind!=='away'?
@@ -151,6 +159,28 @@ export function showPage(token,title){
  phonePages.set(token,title);
  if(phonePages.size>4)phonePages.delete(phonePages.keys().next().value);
 }
+// The first-person seat belongs to the live scene, never to a resident's
+// saved pose. Send only the furniture ID, contact and optional sofa side.
+export function playerClaim(p){
+ if(!p?.support?.id||!Number.isFinite(p.x)||!Number.isFinite(p.z))return null;
+ return {support:{id:p.support.id},x:p.x,z:p.z,sharedSeat:Math.abs(p.sharedSeat)===1?Number(p.sharedSeat):undefined};
+}
+// Check the same claim at planning time and again when a delayed response
+// arrives. A safe final cushion alone does not guarantee a safe approach.
+export function clearsPlayer(legs,seat){
+ if(!seat||!legs)return true;
+ const clear=(a,b)=>sweptDistance(a,b,seat,seat)>=2*coreRadius;
+ for(const leg of legs){
+  const t=leg.target,from=leg.leave?.target;
+  if(t.support?.id===seat.support.id&&(!t.sharedSeat||!seat.sharedSeat||t.sharedSeat===seat.sharedSeat))return false;
+  if(from?.stand&&!clear(from,from.stand))return false;
+  for(const line of [leg.keys?.length?leg.keys:leg.path,leg.align]){
+   if(line?.some((p,i)=>!clear(i?line[i-1]:p,p)))return false;
+  }
+  if(t.support&&!clear(leg.path?.at(-1)||t,t))return false;
+ }
+ return true;
+}
 export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
  const observe=(p,other)=>{
   const q=capture(p),visible=visibleWear(other);
@@ -161,27 +191,37 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   }
   return q;
  };
- let light='',notice=0,reportLive=false;
+ let light='',notice=0,reportLive=false,carried;
+ function applyDrink(d){
+  if(!d||carried&&d.revision<carried.revision)return;
+  if(carried?.revision===d.revision&&d.gifts.every((g,i)=>g?.at===carried.gifts[i]?.at))return;
+  carried=d;
+  document.dispatchEvent(new CustomEvent('home:drink',{detail:d}));
+ }
  document.addEventListener('home:dialogue',e=>{
   reportLive=e.detail===true;
   if(reportLive)void publish();
  });
  function apply(data){
+  applyDrink(data?.drink);
   if(reportLive&&data?.live)document.dispatchEvent(new CustomEvent('home:live',{detail:{states:data.live,revision:data.webRevision}}));
   if(data?.light&&data.light.id!==light){lights.applyCommand(data.light);light=data.light.id}
-  if(data?.climate)document.dispatchEvent(new CustomEvent('home:environment',{detail:{climate:data.climate,meeting:data.meeting}}));
-  if(data?.tickets)for(const [i,actor] of [main,guest].entries())actor.remote?.(data.tickets[i]);
+  if(data?.climate)document.dispatchEvent(new CustomEvent('home:environment',{detail:{climate:data.climate,meeting:data.meeting,motionRevision:data.motionRevision}}));
+  if(data?.tickets)for(const [i,actor] of [main,guest].entries()){
+   const ticket=data.tickets[i];
+   if(clearsPlayer(ticket?.legs,guest.playerSeat?.()))actor.remote?.(ticket);
+  }
   if(data?.bubble&&notice!==data.bubble.at){
    notice=data.bubble.at;document.dispatchEvent(new CustomEvent('home:incident',{detail:data.bubble}));
   }
  }
- const id=crypto.randomUUID(),url='./residents';
+ const id=clientId(),url='./residents';
  function standby(){
   closed=true;owner=0;waiting=sending=false;epoch++;
   window.dispatchEvent(new Event('home:server-park'));
  }
  let ready=false,owner=0,seq=0,epoch=0,waiting=false,sending=false,closed=true;
- let inTransit=false,idleTicks=0;
+ let inTransit=false,idleTicks=0,seatChanged=false;
  const visible=()=>awake()&&!document.hidden;
  const send=async data=>{
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
@@ -194,13 +234,13 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   if(!a&&!exit)return;
   inTransit=[a,b].some(p=>p&&(p.motion==='walk'||p.leaving||p.support&&p.transfer<1));
   if(exit)closed=true;
-  sending=true;
+  sending=true;seatChanged=false;
   try{
    const info=main.info(),g=guest.state(),m=tv.describe(),goal=main.destination();
    const arrived=!!a&&goal?.kind===a.kind&&goal.label===a.label&&(!a.habit||!!a.habitKind);
    const guestArrived=!!g.trip&&g.trip.elapsed>=g.trip.length;
    const res=await send({op:exit?'leave':'sample',...(reportLive&&!exit?{live:true}:{}),primary:observe(a,false),companion:g.visible&&!guest.modelError?observe(b,true):null,
-    light,tickets:[main.ticket?.(),guest.ticket?.()],editing:info.editing||g.editing,
+    light,tickets:[main.ticket?.(),guest.ticket?.()],playerSeat:exit?null:playerClaim(guest.playerSeat?.()),editing:info.editing||g.editing,
     guards:[['watch','wear'].includes(info.intent?.type),!!(g.busy||g.order?.visit||g.order?.kind==='wear'||guest.watchingTV?.())],
     arrived,guestArrived,token:info.intent?.action?.token||(!info.intent&&main.agenda()?.active?.token),guestToken:g.order?.token,
     hold:info.editing||!!info.intent&&info.intent.type!=='auto',guestHold:!!g.manual||g.editing,
@@ -209,24 +249,34 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
     media:television({...m,state:main.media().state==='playing'?m.state:main.media().state}),
     page:screenTitle(a),guestPage:screenTitle(b),
     ...lights.observation(),revision:main.revision(),autonomous:info.autonomous});
-   if(!exit&&epoch===session&&!closed){if(res?.expired||res?.standby)return standby();apply(res)}
+   if(!exit&&epoch===session&&!closed){
+    if(res?.standby||res?.occupied)return standby();
+    // The browser can stall longer than the heartbeat lease. Discard the
+    // stale frame, restore the server's latest trip and never force a transfer.
+    if(res?.expired){owner=0;return resume(false)}
+    apply(res);
+   }
    if(!exit&&res?.readers&&epoch===session&&!closed){
     setReadingClock(0,res.readers[0]);setReadingClock(1,res.readers[1]);
    }
-  }catch{}finally{if(epoch===session)sending=false}
+  }catch{}finally{if(epoch===session){
+   sending=false;
+   if(seatChanged&&!closed)void publish();
+  }}
  }
- async function resume(){
+ async function resume(allowTransfer=true){
   if(!visible()||waiting)return;
   waiting=true;closed=false;sending=false;
   const ticket=++epoch;
   try{
-   const state=await send({op:'enter',stamp:Date.now(),takeover:consumeTransfer()});
-   if(ticket===epoch&&(state?.standby||state?.expired))return standby();
-   if(!state?.owner||ticket!==epoch||!visible())return;
+   const state=await send({op:'enter',stamp:Date.now(),takeover:allowTransfer&&consumeTransfer()});
+   if(ticket!==epoch||!visible())return;
+   if(state?.standby||state?.occupied)return standby();
+   if(!state?.owner){owner=0;return}
    owner=state.owner;
    setReadingClock(0,state.main?.active);setReadingClock(1,state.guest?.active);
-   if(state.main)main.rejoin(state.main,state.revision);
-   if(state.guest)guest.rejoin(state.guest,state.revision);
+   if(state.main&&clearsPlayer(state.main.legs,guest.playerSeat?.()))main.rejoin(state.main,state.revision);
+   if(state.guest&&clearsPlayer(state.guest.legs,guest.playerSeat?.()))guest.rejoin(state.guest,state.revision);
    apply(state);
    redraw();
   }catch{}finally{if(ticket===epoch){waiting=false;if(ready)void publish()}}
@@ -237,11 +287,12 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   closed=true;epoch++;owner=0;waiting=sending=false;
  }
  window.addEventListener('home:suspend',suspend);
- window.addEventListener('home:resume',resume);
+ window.addEventListener('home:resume',()=>void resume());
  window.addEventListener('pagehide',suspend);
  window.addEventListener('pageshow',e=>{if(e.persisted)void resume()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else void resume()});
  const changed=()=>{if(visible()&&ready&&!closed)queueMicrotask(()=>void publish())};
+ document.addEventListener('home:player-seat',()=>{seatChanged=true;changed()});
  document.addEventListener('home:wear-visible',changed);
  document.addEventListener('home:tv-playback',changed);
  document.addEventListener('home:manual-control',changed);
@@ -253,7 +304,18 @@ export function stateClient(main,guest,lights,tv,redraw,visibleWear=()=>null){
   idleTicks=0;
   if(!owner)void resume();else void publish();
  },300);
- return {start:async()=>{ready=true;await resume()}};
+ async function drink(order){
+  const session=epoch;
+  const error={ok:false,error:'请在活动窗口内稍后重试。'};
+  if(!owner||closed||!ready||!visible()||waiting)return error;
+  try{
+   const result=await send({op:'drink',order});
+   if(closed||epoch!==session||!result)return error;
+   applyDrink(result.drink);
+   return result;
+  }catch{return {ok:false,error:'暂时无法确认，请核对手里的饮品。'}}
+ }
+ return {start:async()=>{ready=true;await resume()},drink};
 }
 export const novel=[
  ['雨停以后','巷口的面包店亮了灯。','她收起伞，发现台阶上','有一串小小的梅花脚印。'],

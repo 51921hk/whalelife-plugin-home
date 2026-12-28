@@ -2,6 +2,7 @@
 import {rooms,width,depth} from './house.mjs';
 import {roomAt} from './resident-path.mjs';
 import {imageUrl} from './layout.mjs';
+import {phoneLayout} from './home-runtime.mjs';
 
 // Views over the existing library. Never change the user's stored categories.
 const groups=[
@@ -34,9 +35,42 @@ export function facets(rows,order,key,pool=rows){
 const roomOrder=[...rooms.map(r=>[r.id,r.name]),['yard','庭院'],['edge','交界处']];
 const typeOrder=[...groups.map(([name])=>[name,name]),['其他','其他']];
 const $=id=>document.getElementById(id);
-function chipBar(host,result,onPick){
+// A collapsed strip scrolls independently of the list. Reveal a newly
+// selected chip without moving the scroll position of its parent drawer.
+function setupStrip(host){
+ const row=host.parentElement,more=host.nextElementSibling;
+ const mobile=matchMedia(phoneLayout);
+ const kind=host.id==='room-facets'?'房间':'用途';
+ function expand(open){
+  more.setAttribute('aria-expanded',String(open));
+  more.setAttribute('aria-label',open?'收起'+kind+'筛选':'展开全部'+kind);
+ }
+ function fit(){
+  if(!mobile.matches||!host.clientWidth||more.getAttribute('aria-expanded')==='true')return;
+  more.hidden=host.scrollWidth<=host.clientWidth;
+  const chip=host.querySelector('[aria-pressed=true]');
+  if(!chip)return;
+  const a=host.getBoundingClientRect(),b=chip.getBoundingClientRect();
+  if(b.left<a.left)host.scrollLeft+=b.left-a.left;
+  else if(b.right>a.right)host.scrollLeft+=b.right-a.right;
+ }
+ more.onclick=()=>{
+  expand(more.getAttribute('aria-expanded')!=='true');
+  fit();
+ };
+ host.addEventListener('click',e=>{
+  if(!mobile.matches||!e.target.closest('button'))return;
+  expand(false);
+  fit();
+ });
+ mobile.addEventListener('change',()=>{expand(false);fit()});
+ new ResizeObserver(fit).observe(row);
+ return fit;
+}
+function chipBar(host,result,onPick,fit){
  const key=JSON.stringify(result.buttons);
- if(host.dataset.items!==key){
+ let changed=host.dataset.items!==key;
+ if(changed){
   host.dataset.items=key;
   host.replaceChildren(...result.buttons.map(([value,label,total])=>{
    const b=document.createElement('button'),n=document.createElement('small');
@@ -46,8 +80,9 @@ function chipBar(host,result,onPick){
  }
  for(const el of host.children){
   const active=String(el.dataset.filter===result.active);
-  if(el.getAttribute('aria-pressed')!==active)el.setAttribute('aria-pressed',active);
+  if(el.getAttribute('aria-pressed')!==active){el.setAttribute('aria-pressed',active);changed=true}
  }
+ if(changed)fit();
 }
 function tile(row,choose){
  const b=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');
@@ -61,6 +96,7 @@ function tile(row,choose){
 export function shelf(selectItem,selectAsset,refresh){
  let room='',type='',lastGallery='',lastGrid='',source=null,placed=[],assets=[];
  const names=new Map(roomOrder);
+ const fitRooms=setupStrip($('room-facets')),fitAssets=setupStrip($('asset-facets'));
  const placedInput=$('placed-query'),assetInput=$('asset-query');
  function resetAssets(){type='';assetInput.value=''}
  function filter(input){
@@ -82,7 +118,7 @@ export function shelf(selectItem,selectAsset,refresh){
   }
   const g=facets(placed.filter(r=>matches(placedInput.value,r.asset.name,names.get(r.group),r.number,r.locked?'锁定':'')),roomOrder,room,placed);
   room=g.active;
-  chipBar($('room-facets'),g,v=>{room=v;refresh()});
+  chipBar($('room-facets'),g,v=>{room=v;refresh()},fitRooms);
   const galleryKey=JSON.stringify([room,placedInput.value]);
   if(galleryKey!==lastGallery){
    lastGallery=galleryKey;
@@ -99,7 +135,7 @@ export function shelf(selectItem,selectAsset,refresh){
   const pool=category?assets.filter(r=>r.asset.category===category):assets;
   const rows=pool.filter(r=>matches(assetInput.value,r.asset.name,r.group,r.label));
   const a=facets(rows,typeOrder,type,pool);type=a.active;
-  chipBar($('asset-facets'),a,v=>{type=v;refresh()});
+  chipBar($('asset-facets'),a,v=>{type=v;refresh()},fitAssets);
   const chosen=a.items.find(r=>r.id===preferred)||a.items[0],grid=$('asset-grid');
   const gridKey=JSON.stringify([category,type,assetInput.value]);
   if(lastGrid!==gridKey){

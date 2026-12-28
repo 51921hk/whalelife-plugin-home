@@ -96,8 +96,9 @@ export function architecturalMaterials(renderer,redraw,baked){
   }
   return finishes.get(id);
  }
- return {environment,finish,ready:()=>Promise.all(loading.splice(0)),setDaylight(altitude){
-  reflection=.15+.27*altitude;paperLight=.028+.08*altitude;
+ return {environment,finish,ready:()=>Promise.all(loading.splice(0)),setDaylight(altitude,night=1-altitude,eye=0,boost=0){
+  reflection=(.15+.27*altitude)*(1-night*(.56+.18*eye-.28*boost));
+  paperLight=(.028+.08*altitude)*(1-night*(.84+.05*eye-.17*boost));
   for(const material of finishes.values())applyLight(material);
  }};
 }

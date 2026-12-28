@@ -7,7 +7,7 @@ import * as T from './vendor/three.mjs';
 const V=()=>new T.Vector3(),up=new T.Vector3(0,1,0);
 const cream=0xffeed2,sage=0x7e998e,ink=0x615941,wood=0xae6843;
 export function propFor(p){
- if(!p||p.handset||!['sit','idle'].includes(p.motion))return '';
+ if(!p||p.motionId||p.handset||!['sit','idle'].includes(p.motion))return '';
  if(p.kind==='cook'&&p.worktop)return 'mix';
  if(p.kind==='sofa'&&readsBook(p))return 'book';
  if(/喝茶|饮茶|红茶/.test(p.label))return 'cup';

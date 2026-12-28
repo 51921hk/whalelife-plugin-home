@@ -103,8 +103,8 @@ test('A missing wardrobe never reports a successful swap at an imaginary cabinet
 test('home_now follows the observed plan point, not the destination or the other resident, for either host API',async()=>{
  for(const registration of ['register','registerTransient'])for(const id of ['primary','companion']){
   let tool,p;
-  registerHomeNow({tools:{[registration]:t=>tool=t}},()=>p,'owner');
-  const read=async (personaId='owner')=>{const v=await tool.run({scope:'now'},{personaId});return v.content||v};
+  registerHomeNow({sessions:{current:async()=>'live'},tools:{[registration]:t=>tool=t}},()=>p,'owner');
+  const read=async (personaId='owner')=>{const v=await tool.run({scope:'now'},{id:'live',channel:'web',permission:'ask',personaId});return v.content||v};
   const pose={...at(8.2,5.1),motion:'walk',lane:{dx:.125,dz:-.05},place:'主卧'};
   p=describe(id,pose,'scene',{}, {},'',null,now);
   assert.deepEqual((await read()).position,{x:8.325,z:5.05});

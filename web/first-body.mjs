@@ -1,10 +1,11 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import * as T from './vendor/three.mjs';
+import {avatarChannels} from './avatar-channels.mjs';
 import {prepareRig} from './mixamo.mjs';
 import {loadModel,disposeModel} from './glb-model.mjs';
 import {soleContacts} from './resident-ground.mjs';
 import {rigControl} from './resident-rig.mjs';
-import {checkResident} from './model-rules.mjs';
+import {checkResident,avatarUrl,modelLevel} from './model-rules.mjs';
 
 // Cut only this private render instance. A close near-plane by itself would
 // leave hair, eyes and the inside of a single-mesh head in front of the lens.
@@ -37,10 +38,16 @@ export function trimHead(mesh,ceiling){
  copy.setIndex(indices);copy.setDrawRange(0,indices.length);
  mesh.geometry=copy;mesh.castShadow=false;mesh.frustumCulled=false;
 }
-export async function playerBody(id,signal){
- const url=id==='default'?'./models/default.glb':'./avatar?id='+encodeURIComponent(id);
+export async function playerBody(id,signal,row){
+ const level=row?.id===id?modelLevel(row):0;
+ if(level)try{
+  return await buildBody(id,signal,avatarUrl(row),level);
+ }catch(e){signal.throwIfAborted()}
+ return buildBody(id,signal,id==='default'?'./models/default.glb':avatarUrl({id}),0);
+}
+async function buildBody(id,signal,url,level){
  const reply=await fetch(url,{cache:'no-store',signal});
- if(!reply.ok)throw Error('这个模型暂时不可用，请在模型管理中检查。');
+ if(!reply.ok)throw Error('这个模型暂时不可用，请在「设置 → 住户造型」中检查。');
  const bytes=await reply.arrayBuffer();signal.throwIfAborted();
  checkResident(new Uint8Array(bytes));
  const {template,dimensions}=await loadModel(bytes,{bundledResident:true});
@@ -58,6 +65,9 @@ export async function playerBody(id,signal){
   const solver=rigControl(template,rig.ankle),shadows=soleContacts(actor);
   const feet=['LeftFoot','RightFoot'].map(k=>bones.get(k));
   const point=new T.Vector3();
+  const dynamics=id==='default'?null:avatarChannels(template).body;
+  const reduced=dynamics&&matchMedia('(prefers-reduced-motion: reduce)');
+  let lastVisible;
   const bind=feet.map(b=>b.getWorldPosition(point).clone());
   const stride=Math.min(.19,(rig.hip-rig.ankle)*.41);
   function move(p,height,time,dt,floorAt,fov,lean){
@@ -90,8 +100,13 @@ export async function playerBody(id,signal){
     pose.motion='sit';pose.transfer=sitting;solver.relax(pose);
    }else solver.walk(pose,actor);
    solver.finish(false,pose,'',dt);solver.fingers(pose,dt);
+   if(dynamics){
+    pose.x=p.x;pose.z=p.z;
+    dynamics(pose,reduced.matches||time-lastVisible>200?-1:dt,actor.rotation.y);
+    lastVisible=time;
+   }
    shadows(pose,feet,rig.ankle*scale);
   }
-  return {actor,move,dispose(){actor.removeFromParent();actor.traverse(o=>{if(o.isInstancedMesh)o.dispose()});disposeModel(actor)}};
+  return {actor,move,level,dispose(){actor.removeFromParent();actor.traverse(o=>{if(o.isInstancedMesh)o.dispose()});disposeModel(actor)}};
  }catch(e){disposeModel(actor);throw e}
 }

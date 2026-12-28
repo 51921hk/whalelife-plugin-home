@@ -110,7 +110,7 @@ export function residentExpression(template,face=null){
   headYaw+=(yaw-headYaw)*ease(dt,5.5);headPitch+=(pitch-headPitch)*ease(dt,5.2);tilt+=(roll-tilt)*ease(dt,4.5);
   // Without expression channels, a blink becomes a small relaxed nod.
   const blinkAmount=blink.sample(clock);
-  rotate(head,headPitch+(face?0:.028*blinkAmount),headYaw,tilt);
+  rotate(head,headPitch+(face&&face.canBlink!==false?0:.028*blinkAmount),headYaw,tilt);
   const breathing=walking?0:steady*(.5-.5*Math.cos(clock*1.43+seed+.19*Math.sin(clock*.36+seed)));
   chest+=(breathing-chest)*ease(dt,7);
   lean+=(shift*habitSide-lean)*ease(dt,4);
@@ -125,7 +125,7 @@ export function residentExpression(template,face=null){
   rotate(spine,bend*(.76+.14*Math.sin(clock*2.3))-.012*chest+.036*inspect+.14*forward,-.065*lean-.32*lateral,.043*lean-(walking?.044:.15)*lateral);
   if(reach>.001){rotate(arm,-.025*reach,.012*reach,.008*reach);rotate(fore,-.27*reach,0,0)}
   const flinch=p.touch?.kind==='cheek'?smoothstep(age,0,.105)*(1-smoothstep(age,.15,.33)):0;
-  face?.(Math.max(blinkAmount,pat,flinch),eyeX,eyeY,pat,poke);
+  face?.(Math.max(blinkAmount,pat,flinch),eyeX,eyeY,pat,poke,p,dt,facing,headYaw,tilt,headPitch);
  }
  return {step,reset,restore(){spine.scale.copy(bindScale)}};
 }

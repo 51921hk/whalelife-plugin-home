@@ -24,10 +24,11 @@ export function planZoom(host,onChange){
   state.box[0]+=a.x-b.x;state.box[1]+=a.y-b.y;updateBox();
  });
  new ResizeObserver(onChange).observe(host);
- function magnify(f,event){
+ function magnify(f,event,centered=false){
   const svg=host.querySelector('svg'),ctm=svg?.getScreenCTM();if(!ctm)return;
   const [x,y,w,h]=state.box,rect=svg.getBoundingClientRect();
-  const px=event?.clientX??rect.left+rect.width*(state.last?.x??.5),py=event?.clientY??rect.top+rect.height*(state.last?.y??.5);
+  const anchor=centered?null:state.last;
+  const px=event?.clientX??rect.left+rect.width*(anchor?.x??.5),py=event?.clientY??rect.top+rect.height*(anchor?.y??.5);
   const p=new DOMPoint(px,py).matrixTransform(ctm.inverse());
   const next=Math.min(5,Math.max(.68,state.zoom*f)),factor=state.zoom/next;
   state.box=[p.x+(x-p.x)*factor,p.y+(y-p.y)*factor,w*factor,h*factor];state.zoom=next;
@@ -35,7 +36,11 @@ export function planZoom(host,onChange){
  }
  host.addEventListener('pointermove',e=>{const r=host.querySelector('svg')?.getBoundingClientRect();if(r)state.last={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}});
  host.addEventListener('wheel',e=>{e.preventDefault();const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?host.clientHeight:1);magnify(Math.exp(-pixels*.0015),e)},{passive:false});
- return {magnify,locate(x,z){
+ return {magnify,bookmark(){
+  const box=state.box.slice(),{zoom,last}=state;
+  return ()=>{state.box=box.slice();state.zoom=zoom;state.last=last;updateBox()};
+ },locate(x,z,closeUp=false){
+  if(closeUp)state.last=null;
   state.zoom=2.6;const w=baseBox[2]/state.zoom,h=baseBox[3]/state.zoom;
   state.box=[x-w/2,z-h/2,w,h];updateBox();
  },showAll(){
@@ -104,10 +109,10 @@ export function renderPlan(host,look,openDoors,toggleDoor,selectWindow){
    }
   }part(at,s.end);
  }
- for(const room of rooms){const [x,y]=center(room);const tx=el('text',{x,y,'font-size':.405,'font-family':'Microsoft YaHei,sans-serif','font-weight':'600','text-anchor':'middle','dominant-baseline':'middle',fill:'#425548'},svg);tx.textContent=room.name}
+ for(const room of rooms){const [x,y]=center(room);const tx=el('text',{x,y,class:'plan-caption','font-size':.405,'font-family':'Microsoft YaHei,sans-serif','font-weight':'600','text-anchor':'middle','dominant-baseline':'middle',fill:'#425548'},svg);tx.textContent=room.name}
  const south=walls.find(wall=>wall.outer==='south');
  const entry=south.holes.find(hole=>hole.entry);
- const marker=el('text',{x:(entry.a+entry.b)/2,y:south.at+.5,'font-size':.33,'text-anchor':'middle',fill:'#566858'},svg);
+ const marker=el('text',{class:'plan-caption',x:(entry.a+entry.b)/2,y:south.at+.5,'font-size':.33,'text-anchor':'middle',fill:'#566858'},svg);
  marker.textContent='↑ 入户';
  if(focused)svg.querySelector('[data-door="'+focused+'"]')?.focus({preventScroll:true});
 }

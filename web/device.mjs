@@ -11,6 +11,8 @@ export function videoSource(input){
  if(!idPattern.test(id)){
   let u;try{u=new URL(value)}catch{return null}
   if(!['https:','http:'].includes(u.protocol)||u.username||u.password)return null;
+  // A search result page belongs to the TV browser, never the video decoder.
+  if(u.hostname==='search.bilibili.com')return null;
   if(!['www.bilibili.com','m.bilibili.com','bilibili.com'].includes(u.hostname))
    return {page:u.href,kind:'direct'};
   if(u.port)return null;

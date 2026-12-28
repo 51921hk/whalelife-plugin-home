@@ -29,7 +29,7 @@ export function ticketTime(trip,elapsed){
  let left=elapsed,extra=0;
  for(const leg of trip?.legs||[]){
   for(const pass of leg.passes||[]){
-   if(pass.local)extra+=Math.max(0,Math.min(pass.duration,left-pass.at));
+   if(pass.local)extra+=Math.max(0,Math.min(pass.duration,left-pass.at))*(1-(pass.skip||0)/pass.duration);
   }
   left-=leg.duration+leg.pause;
   if(left<=0)break;
@@ -207,3 +207,56 @@ export function planPassage(nav,pair,follow,r=.86){
  }
 }
 
+
+// A standing player only displaces the obstructed arc of an indoor walk.
+// A pass with 'skip' rejoins the original leg instead of walking back to its
+// start. Keep its endpoint, seat, action and (server-owned) ticket intact.
+export function skirtPlayer(nav,walker,player,other,follow){
+ const {trip,elapsed,pose:p}=walker;
+ if(!player||!trip||!p||p.motion!=='walk'||p.support||p.leaving||p.yielding||!roomAt(p.x,p.z))return false;
+ const loc=locate(trip,elapsed);
+ if(!loc||loc.leg.brake||loc.leg.passes?.some(v=>v.at+v.duration>loc.at))return false;
+ const at=loc.at,leg=loc.leg,origin=trip.began+elapsed;
+ const a=contact(nav,p),gap=distance(a,player);
+ if(gap<.57999||gap>1.34||distance(a,p)>.02)return false;
+ let crossed=false;
+ for(let n=1;n<=26;n++){
+  const skip=n*.2;
+  if(at+skip>=leg.duration)break;
+  const end=follow(trip,origin+skip);
+  if(!end||end.motion!=='walk'||end.yielding||end.leaving||!roomAt(end.x,end.z))break;
+  const finish=contact(nav,end),exit=distance(finish,player);
+  if(exit<.61)crossed=true;
+  if(!crossed||exit<.78||distance(end,finish)>.02||distance(a,finish)<.75)continue;
+  const theta=q=>Math.atan2(q.z-player.z,q.x-player.x);
+  const start=theta(a),turn=theta(finish)-start;
+  const short=Math.atan2(Math.sin(turn),Math.cos(turn));
+  for(const angle of [short,short-Math.sign(short)*Math.PI*2]){
+   if(Math.abs(angle)>Math.PI*1.31)continue;
+   const count=Math.max(3,Math.ceil(Math.abs(angle)/.34));
+   for(const radius of [.67,.74]){
+    const path=[xy(a)];
+    for(let j=1;j<count;j++){
+     const u=start+angle*j/count;
+     path.push({x:player.x+radius*Math.cos(u),z:player.z+radius*Math.sin(u)});
+    }
+    path.push(xy(finish));
+    const clear=(v,w)=>sweptDistance(v,w,player,player)>=.58-1e-7&&
+     (!other||sweptDistance(v,w,other,other)>=.66)&&nav.safe(v,w);
+    if(path.some((v,i)=>i&&!clear(path[i-1],v)))continue;
+    const keys=track(path,p.yaw,end.yaw,.73,null,null,null,walker.scale||1,walker.gait);
+    const duration=lastKey(keys);
+    if(duration<=skip||duration>skip+8)continue;
+    let prev=a;
+    if(keys.some(k=>{
+     const next=contact(nav,k),ok=clear(prev,next);prev=next;return !ok;
+    }))continue;
+    (leg.passes??=[]).push({at,skip,keys,duration,local:!!walker.ticket});
+    leg.duration+=duration-skip;
+    walker.extend?.(duration-skip);
+    return true;
+   }
+  }
+ }
+ return false;
+}

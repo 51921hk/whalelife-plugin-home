@@ -10,7 +10,7 @@ const sample=now=>({residentId:'primary',room:'客厅',place:'沙发',motion:'si
  startedAt:now-31000,updatedAt:now,previous:{room:'餐厅',action:'用餐',endedAt:now-45000}});
 function register(read,legacy=false){
  let tool;
- registerHomeNow({tools:{[legacy?'register':'registerTransient']:t=>{tool=t}}},read);
+ registerHomeNow({sessions:{current:async()=>'live'},tools:{[legacy?'register':'registerTransient']:t=>{tool=t}}},read);
  return tool;
 }
 function check(v,time,period){
@@ -31,7 +31,7 @@ test('home_now reads every local minute and midnight; tool definition and backgr
  for(let i=0;i<=1440;i++){
   if(i)t.mock.timers.tick(60000);
   const m=i%1440,time=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-  const {receipt,content:v}=await tool.run({scope:'recent'},{});
+  const {receipt,content:v}=await tool.run({scope:'recent'},{id:'live',channel:'web',permission:'ask',personaId:'owner'});
   assert.equal(receipt,null);assert.equal(v.available,true);
   check(v,time,groups.findLast(([from])=>from<=m)[1]);
   assert.equal(v.endedSecondsAgo,45+i*60);
@@ -47,14 +47,14 @@ test('A single paired observation follows the main clock across a period change,
  t.mock.timers.enable({apis:['Date'],now:start});
  const pair={role:'receiver',key:randomBytes(32).toString('hex'),persona:'paired'};
  let serve,tool;
- await applyReceiver({config:{read:async()=>pair},web:{api:(_,run)=>serve=run},tools:{registerTransient:d=>tool=d}});
+ await applyReceiver({sessions:{current:async()=>'live'},config:{read:async()=>pair},web:{api:(_,run)=>serve=run},tools:{registerTransient:d=>tool=d}});
  const snapshot={...sample(start),residentId:'companion',position:{x:8.763,z:6.57}};
  const packet=sign(pair.key,'request',{op:'presence',persona:'paired',clockZone:'Asia/Kathmandu',snapshot});
  const req=Object.assign(Readable.from([JSON.stringify(packet)]),{method:'POST',headers:{'content-type':'application/json'}});
  let accepted;
  await serve(req,{writeHead(){},end:x=>{accepted=unpack(pair.key,'response',JSON.parse(x)).data.accepted}},{});
  assert.equal(accepted,true);
- const read=async(personaId='paired')=>(await tool.run({},{personaId})).content;
+ const read=async(personaId='paired')=>(await tool.run({},{id:'live',channel:'web',permission:'ask',personaId})).content;
  const hash=sha(tool),a=await read();
  check(a,'16:59','下午');assert.equal(a.residentId,'companion');
  assert.deepEqual(a.position,snapshot.position);assert.match(a.text,/X=8.763，Z=6.57/);
@@ -68,9 +68,9 @@ test('A single paired observation follows the main clock across a period change,
 test('Local time remains available without a position, including older registration and disabled sharing',async t=>{
  const now=new Date(2026,0,15,20,15).getTime();
  t.mock.timers.enable({apis:['Date'],now});
- const offline=await register(()=>null).run({},{});
+ const offline=await register(()=>null).run({},{id:'live',channel:'web',permission:'ask',personaId:'owner'});
  check(offline.content,'20:15','晚上');assert.equal(offline.content.available,false);
- const old=await register(()=>sample(now),true).run({},{});
+ const old=await register(()=>sample(now),true).run({},{id:'live',channel:'web',permission:'ask',personaId:'owner'});
  check(old,'20:15','晚上');assert.ok(old.text.includes('在客厅沙发看书'));
  assert.equal(old.previous,undefined);
 });
@@ -116,7 +116,7 @@ if(process.env.WHALELIFE_TEST_CORE)test('WhaleLife keeps the real system and too
   for(const i of [0,1]){
    if(i)t.mock.timers.tick(200);
    p.weather=i?'snow':'rain';
-   const session=await app.sessions.create('本机时间核验');
+   const session=await app.sessions.current({create:true});
    await app.sessions.chat(session,'现在几点，在哪，在做什么？',()=>{},undefined,'a');
   }
   assert.equal(frames.length,4);

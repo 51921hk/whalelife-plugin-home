@@ -15,10 +15,10 @@ export function roomFrame(renderer,scene,baseCamera,actor){
  let target,checked=false,valid=false,key='',changed=0,failed=false;
  function invalidate(){valid=false;changed=performance.now()}
  renderer.domElement.addEventListener('webglcontextrestored',()=>{checked=false;invalidate()});
- function layers(o,moving=false){
-  moving=moving||o===actor||o.userData.playerBody||o.userData.housemate||o.userData.tvPicture||o.userData.movingDoor||o.userData.typingOffset||o.morphTargetInfluences?.length||o.material?.transparent;
+ function layers(o,moving=false,eye=false){
+  moving=moving||eye&&(o.userData.movingSky||o.userData.windLeaves)||o===actor||o.userData.playerBody||o.userData.housemate||o.userData.tvPicture||o.userData.movingDoor||o.userData.typingOffset||o.morphTargetInfluences?.length||o.material?.transparent;
   o.layers.mask=o.isLight?7:moving?5:3;
-  for(const child of o.children)layers(child,moving);
+  for(const child of o.children)layers(child,moving,eye);
  }
  function draw(view,animate,first=false,eye){
   const camera=eye||baseCamera;
@@ -41,7 +41,7 @@ export function roomFrame(renderer,scene,baseCamera,actor){
   }
   try{
    if(!valid){
-    layers(scene);camera.layers.set(1);renderer.setRenderTarget(target);
+    layers(scene,false,camera.isPerspectiveCamera);camera.layers.set(1);renderer.setRenderTarget(target);
     // Changing light levels invalidates the colour, not the framebuffer.
     // Rechecking completeness on every update forced a synchronous GPU wait.
     if(!checked){

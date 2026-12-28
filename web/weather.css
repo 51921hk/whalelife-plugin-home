@@ -24,3 +24,74 @@
 .wx-speech::after{content:'';position:absolute;width:12px;height:12px;bottom:-5px;left:clamp(16px,calc(50% + var(--pin,0px)),100% - 16px);background:#eff7f2;transform:translateX(-50%) rotate(45deg);border-radius:1px 0 4px 0}
 @keyframes wx-in{0%{opacity:0;margin-top:7px}100%{opacity:1;margin-top:0}}
 @media(prefers-reduced-motion:reduce){.wx-speech{animation:none}#wx-picker button{transition:none;transform:none!important}}
+
+.wx-choose,#wx-dialog .wx-title,#wx-sync:not([hidden]),.wx-coords{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#wx-real{flex:1;background:#ffffffab}
+#wx-real[aria-pressed=true],#wx-apply{background:#126459;color:#fff}
+#wx .wx-choose button,#wx-dialog button{min-height:34px;border-radius:12px;padding:6px 12px;font-size:13px}
+#wx-dialog{width:min(435px,94vw);max-height:91dvh;overflow:auto;border:1px solid #ffffffba;border-radius:24px;color:#24433e;padding:21px 24px;box-shadow:0 20px 75px #12382d38;background:linear-gradient(158deg,#f1fcfa,#fffdf7)}
+#wx-dialog::backdrop{background:#1a332e4a;backdrop-filter:blur(5px)}
+#wx-dialog h2{margin:0;font-size:20px}
+#wx-dialog label{display:block;flex:1;min-width:0;font-weight:600;font-size:13px;margin:12px 0 6px}
+#wx-dialog input{border-radius:12px;background:white;border:1px solid #afcbc5;width:100%;min-width:0;height:40px;box-sizing:border-box;padding:0 12px;color:inherit;font:inherit}
+#wx-dialog .wx-coords input{margin-top:6px;font-weight:400}
+#wx-dialog p,#wx-dialog small,#wx-sync{font-size:12px;line-height:1.55;color:#4a615e;margin:9px 0}
+#wx-dialog small{display:block;text-align:center;margin-bottom:0}
+#wx-dialog a{color:inherit}
+#wx-dialog button{white-space:nowrap}
+#wx-dialog #wx-apply{width:100%;height:42px;font-size:14px}
+#wx-locate,#wx-choices button{width:100%;margin-top:7px}
+#wx-message{font-size:13px;color:#865021;margin:8px 0}
+#wx-choices{max-height:120px;overflow:auto}
+#wx-choices button{text-align:left;overflow:hidden;text-overflow:ellipsis}
+
+/* The city picker and the manual fields share one scroll container. */
+@media(max-width:850px),(pointer:coarse) and (max-width:980px) and (max-height:550px){
+ .studio-shell #wx-dialog:modal{box-sizing:border-box;scroll-padding-bottom:12px}
+ #wx-dialog #wx-sync:not([hidden]){
+  padding:8px 8px 8px 12px;border-radius:15px;background:#e3f1ee;color:#245d55;font-weight:550
+ }
+ #wx-dialog :is(#wx-refresh,#wx-search button){flex:none;padding-inline:15px}
+ #wx-dialog #wx-refresh{background:#fff}
+ #wx-dialog #wx-search button{background:#146c62;color:white}
+ #wx-dialog #wx-locate{margin-top:9px}
+ #wx-dialog #wx-choices:not(:empty){display:grid;gap:6px;margin-top:12px}
+ #wx-dialog #wx-choices button{
+  display:grid;grid-template-columns:minmax(0,1fr) 9px;align-items:center;gap:12px;
+  margin:0;min-width:0;line-height:1.5;font-weight:500;padding:10px 13px;color:#1e4741
+ }
+ #wx-dialog #wx-choices button::after{
+  content:"";width:7px;height:7px;border:solid #548479;border-width:2px 2px 0 0;transform:rotate(45deg)
+ }
+ #wx-dialog #wx-follow .wx-coords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wx-dialog #wx-follow .wx-coords input{font-variant-numeric:tabular-nums;appearance:textfield}
+ #wx-dialog .wx-coords input::-webkit-inner-spin-button{appearance:none}
+ #wx-dialog #wx-follow p{margin:7px 0;color:#445f5b}
+ #wx-dialog #wx-message:not(:empty){
+  padding:9px 12px;border-radius:12px;background:#fff4dd;color:#744515;line-height:1.55
+ }
+ #wx-dialog #wx-apply{min-height:46px;margin-top:4px}
+ #wx-dialog small a{display:inline-flex;align-items:center;min-height:44px;color:#14675f}
+ #wx-dialog button{touch-action:manipulation}
+ #wx-dialog :is(input,button,a):focus-visible{outline:2px solid #15776b;outline-offset:2px}
+}
+@media(max-width:359px){
+ #wx-dialog #wx-sync:not([hidden]){padding-left:9px}
+ #wx-dialog #wx-refresh{padding-inline:9px}
+ #wx-dialog #wx-follow .wx-coords input{padding-inline:6px}
+}
+@media(min-width:710px) and (max-width:850px) and (max-height:550px),
+ (pointer:coarse) and (min-width:851px) and (max-width:980px) and (max-height:550px){
+ body.studio-shell #wx-dialog:modal{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+  grid-template-rows:auto auto auto auto minmax(min-content,1fr) auto;column-gap:18px;align-items:start;
+  width:min(790px,100vw - 18px)
+ }
+ #wx-dialog .wx-title{grid-column:1/-1}
+ #wx-dialog #wx-sync{grid-area:2/1;margin-bottom:0}
+ #wx-dialog #wx-search{grid-area:3/1}
+ #wx-dialog #wx-locate{grid-area:4/1}
+ #wx-dialog #wx-choices{grid-area:5/1/-1/2}
+ #wx-dialog #wx-follow{grid-area:2/2/-2/3;min-height:min-content;padding-left:16px;border-left:1px solid #23574e24}
+ #wx-dialog>small{grid-area:-2/2;margin-top:0}
+}

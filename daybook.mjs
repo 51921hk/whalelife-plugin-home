@@ -45,9 +45,21 @@ export function createDaybook(ctx,rng=Math.random){
   db.notesRevision++;db.notes.unshift(n);db.notes.length=Math.min(32,db.notes.length);dirty=true;
   return n;
  }
+ // A single save covers the carried item and its recipient's footprint.
+ // Called under the same queue as notes, access edits and scene transfers.
+ async function dispense(next,i,text,now){
+  const prev=db.drink,rows=i>=0?roll(now).rows:null;
+  const before=rows?.[i].slice();
+  db.drink=next;dirty=true;
+  if(rows)log(i,text,now,'drink');
+  try{await save()}catch(e){
+   db.drink=prev;if(rows)rows[i]=before;
+   dirty=true;throw e;
+  }
+ }
  function observe(i,v,now,cfg,mood){
   const d=roll(now);
-  if(['blocked','walk','lying','sitting','rising','pause','doorstep','away'].includes(v.kind))return;
+  if(v.outing||['blocked','walk','lying','sitting','rising','pause','doorstep','away'].includes(v.kind))return;
   const key=[v.waitMeal?'waitMeal':v.kind,v.roomId,v.startedAt].join('/');
   if(d.seen[i]!==key){
    d.seen[i]=key;dirty=true;
@@ -94,7 +106,21 @@ export function createDaybook(ctx,rng=Math.random){
    n.read=true;dirty=true;
   }else if(op==='reply'){
    if(i>=0&&!cmd.noteId)throw Error('请先查看要回应的便签');
-   note(i,cmd.text,now,cmd.noteId);
+   // Store the receipt and note in the same snapshot. Never keep a second
+   // copy of message text, or expose retry identifiers to other readers.
+   if(i<0&&cmd.requestId!==undefined){
+    const key=cmd.requestId;
+    if(typeof key!=='string'||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(key))throw Error('便签请求编号无效');
+    const receipts=db.noteReceipts??=[],prior=receipts.find(r=>r.key===key);
+    if(prior){
+     const saved=db.notes.find(n=>n.id===prior.id);
+     if(!saved)throw Error('原便签已被清除，未重复发布。');
+     if(saved.text!==plain(cmd.text,120)||saved.replyTo!==cmd.noteId)throw Error('便签内容已变化，请重新提交。');
+    }else{
+     const {id}=note(i,cmd.text,now,cmd.noteId);
+     receipts.unshift({key,id});receipts.length=Math.min(receipts.length,64);
+    }
+   }else note(i,cmd.text,now,cmd.noteId);
   }else if(i<0&&op==='clear'){db.notesRevision++;db.notes=[];dirty=true}
   else if(i<0&&op==='auto'&&typeof cmd.enabled==='boolean'){db.auto=cmd.enabled;dirty=true}
   else if(i<0&&op==='access'){
@@ -120,6 +146,7 @@ export function createDaybook(ctx,rng=Math.random){
    const d=roll(now);d.meets=(d.meets||0)+1;db.lastMeet=now;(db.metAt??={})[kind]=now;
    for(const i of [0,1])log(i,'和'+names[1-i]+text,now,'together');
   },
+  drink:()=>db.drink,dispense,
   log,save,observe,allowed,board,lottery,depart(i,now){roll(now).out[i]=true;dirty=true},
   recent:now=>bubble&&now-bubble.at<6400?bubble:null};
 }

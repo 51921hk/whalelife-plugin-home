@@ -175,7 +175,11 @@ export function eyelids(template){
      vec3 c=diffuseColor.rgb;
      float warmSkin=smoothstep(.38,.72,c.r)*smoothstep(.19,.39,c.b)
        *(1.-smoothstep(.18,.30,c.g-c.b))*smoothstep(.012,.09,c.r-c.g);
-     gl_FragColor.rgb=mix(gl_FragColor.rgb,c,.34+.07*warmSkin);
+     float skinLift=.34+.07*warmSkin;
+     #ifdef HOME_MATERIAL_LIFT
+      skinLift*=HOME_MATERIAL_LIFT;
+     #endif
+     gl_FragColor.rgb=mix(gl_FragColor.rgb,c,skinLift);
     `);
   };
  });

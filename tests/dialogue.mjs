@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {setImmediate as tick} from 'node:timers/promises';
 import {createDialogue,registerHomeNow} from '../bridge-peer.ts';
-import {describe} from '../web/home-state.mjs';
+import {describe,capture} from '../web/home-state.mjs';
+import {streetLoop,streetName,streetFree} from '../web/street-map.mjs';
+import {streetTrip} from '../street-life.mjs';
+import {follow} from '../web/resident.mjs';
 import {locationCard} from '../web/dialogue.mjs';
 
 const now=()=>Date.now();
@@ -29,8 +32,8 @@ test('Live room and goal never trade identities while walking, stopping or leavi
  assert(!pose({yielding:true}).destination);
  const away=pose({motion:'away'});
  assert.equal(locationCard(away).point,'');assert(!away.destination);
- let tool;registerHomeNow({tools:{registerTransient(d){tool=d}}},()=>p);
- const result=(await tool.run({},{})).content;
+ let tool;registerHomeNow({sessions:{current:async()=>'live'},tools:{registerTransient(d){tool=d}}},()=>p);
+ const result=(await tool.run({},{id:'live',channel:'web',permission:'ask',personaId:'owner'})).content;
  assert.equal(result.destination,p.destination);
  assert.match(result.text,/前往主卧.*还没到/);
 });
@@ -120,4 +123,65 @@ for(const remote of [false,true])test('气泡回复只给当前住户的当轮�
  await f.run({...ask(key,'然后呢'),scene:{room:'未知',greeting:'untrusted'}},t);
  assert.doesNotMatch(await f.ref({...req,text:'然后呢'}),/玩家本人|untrusted|你来啦/);
  f.jobs[1].resolve('好');await tick();
+});
+
+for(const remote of [false,true])test('Indoor dialogue uses observed weather and visible clothing without tools. Receiver '+remote,async()=>{
+ const f=fixture(remote),target=remote?{persona:'p',sessionId:'paired',follow:false}:undefined;
+ const {key}=await f.run({op:'open'},target),cmd=ask(key,'你穿着什么？现在什么天气？');
+ await f.run(cmd,target);
+ const {input,resolve}=f.jobs[0],ref={channel:'plugin',sessionId:target?.sessionId||f.id,text:cmd.text};
+ assert.equal(input.permission,'off');assert.equal(input.text,cmd.text);
+ Object.assign(f.view,{weather:'snow',appearance:'avatar',outfit:'旧外套',shoes:'旧皮鞋'});
+ const original=await f.ref(ref);
+ assert.match(original,/天气为雪.*实际穿着为原装/);assert.doesNotMatch(original,/旧外套|旧皮鞋/);
+ Object.assign(f.view,{weather:'rain',appearance:'wardrobe',outfit:'灰色外衣',shoes:'运动鞋'});
+ const dressed=await f.ref(ref);
+ assert.match(dressed,/天气为雨.*灰色外衣、运动鞋/);assert.doesNotMatch(dressed,/原装|天气为雪/);
+ Object.assign(f.view,{realWeather:true,temperature:8.7});
+ assert.match(await f.ref(ref),/当前同步天气为雨，8.7 °C.*灰色外衣/);
+ f.view.weatherStale=true;
+ assert.match(await f.ref(ref),/上次同步的天气为雨，8.7 °C.*暂时离线/);
+ for(const changed of [{channel:'qq'},{personaId:'other'},{text:'其他回合'}])assert.equal(await f.ref({...ref,...changed}),undefined);
+ resolve('测试完毕');await tick();
+ assert.equal(await f.ref(ref),undefined);
+});
+
+test('Expanded street · both walking loops, far sidewalks and live chat agree on observed coordinates',async()=>{
+ for(const remote of [false,true]){
+  const f=fixture(remote),target=remote?{persona:'p',sessionId:'paired',follow:false}:undefined;
+  const {key}=await f.run({op:'open'},target),cmd=ask(key,'现在在哪条街？坐标呢？');
+  await f.run(cmd,target);
+  const live={channel:'plugin',sessionId:target?.sessionId||f.id,text:cmd.text};
+  let tool;
+  registerHomeNow({sessions:{current:async()=>f.id},tools:{registerTransient(d){tool=d}}},()=>f.view);
+  const route=streetLoop(remote?-1:1),start={...route[0],yaw:0,wear:{shoe:1}};
+  const trip={...streetTrip(+remote,start,route,{scale:.87,primaryScale:1}),began:0};
+  const seen=new Set();
+  async function observe(p,name){
+   const raw=capture(p);assert(raw);
+   const position={x:Math.round(p.x*1000)/1000,z:Math.round(p.z*1000)/1000};
+   f.view=describe(remote?'companion':'primary',raw,'scene',{}, {},'',null,now());
+   f.view.outing={reason:'出门散心'};
+   const card=locationCard(f.view);
+   assert.equal(card.room,name);assert.equal(card.point,'X '+position.x.toFixed(3)+'   Z '+position.z.toFixed(3)+' m');
+   const ctx=await f.ref(live);
+   assert(ctx.includes(name)&&ctx.includes('平面图 X '+position.x+'、Z '+position.z+' 米'));
+   const {content}=await tool.run({scope:'now'},{id:f.id,channel:'web',permission:'ask',personaId:f.who});
+   assert.equal(content.room,name);assert.deepEqual(content.position,position);
+  }
+  for(let frame=0;frame<trip.legs[0].duration*90;frame++){
+   const pose=follow(trip,frame/90),label=streetName(pose);
+   assert(capture(pose));
+   if(label&&(!seen.has(label)||frame%45===0)){
+    await observe(pose,label);seen.add(label);
+   }
+  }
+  assert.deepEqual([...seen].sort(),['东街人行道','南街人行道','西街人行道','北街人行道'].sort());
+  for(const [x,z,label] of [[39.55,9,'东街人行道'],[32.11,16.38,'东街斑马线'],[12.18,32.6,'南街人行道']]){
+   const p={...start,x,z,motion:'walk',kind:'outing',outing:true};
+   assert(streetFree(p));await observe(p,label);
+  }
+  f.jobs[0].resolve('测试完毕');await tick();
+ }
+ for(const [x,z] of [[41,9],[0,33],[40,32],[NaN,5],[1,Infinity],['3',1]])assert.equal(capture({x,z}),null);
 });

@@ -1,5 +1,6 @@
 /*! SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import * as T from './vendor/three.mjs';
+import {sampleSky} from './sky.mjs';
 import {homeHour,fixtureKind} from './home-period.mjs';
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp;
 // Unitless intensities, window key direction in metres, and linear RGB colors.
@@ -70,42 +71,173 @@ function skyBackdrop(stage){
   if(layer)layer.style.opacity=String(opacity);
  }};
 }
-export function daylightRig({stage,courtyard,renderer,sun,sky,soft,fill,glass,ground,palette,tiles,furnishings,cache,x,z}){
+// Display preference only. Never change a circuit, schedule, shared save or clock.
+const nightKey='home-night-brightness-v1';
+export function nightSetting(control,host,changed){
+ const normalize=v=>v==='standard'||v==='bright'?v:'dim';
+ const read=()=>{
+  try{control.value=normalize(host.localStorage.getItem(nightKey))}catch{control.value='dim'}
+ };
+ const sync=e=>{if(!e.key||e.key===nightKey){read();changed()}};
+ const save=()=>{
+  control.value=normalize(control.value);
+  try{host.localStorage.setItem(nightKey,control.value)}catch{}
+  changed();
+ };
+ read();
+ control.addEventListener('change',save);
+ host.addEventListener('storage',sync);
+ return {get boost(){return control.value==='bright'?1:control.value==='standard'?.48:0},
+  dispose(){control.removeEventListener('change',save);host.removeEventListener('storage',sync)}};
+}
+
+// Start a reversal at the last displayed value, even during a weather blend.
+export function eyeAdaptation(initial=0){
+ let target=initial,from=initial,start=-Infinity,value=initial;
+ return {sample(time,to){
+  if(target!==to){from=value;target=to;start=time}
+  const t=clamp((time-start)/410,0,1);
+  value=lerp(from,target,t*t*(3-2*t));
+  return value;
+ },get pending(){return value!==target}};
+}
+
+export function lightBalance(day,eye,boost){
+ const night=1-T.MathUtils.smoothstep(day,.11,.54);
+ return {
+  night,exposure:.94+.06*day+night*(.137*boost-.083*eye),
+  ambient:1-night*(.42+.25*eye-.32*boost),
+  fill:1-night*(.62+.16*eye-.30*boost),
+  rim:1-night*(.36+.16*eye-.22*boost),
+  reflection:(.13+.32*day)*(1-night*(.48+.24*eye-.36*boost))
+ };
+}
+
+function windowGlaze(glass){
+ // A very faint grazing reflection sampled from the interior side of
+ // the pane. The existing room shader supplies the actual switch levels.
+ const amount={value:0};
+ glass.onBeforeCompile=shader=>{
+  shader.uniforms.homeGlaze=amount;
+  shader.fragmentShader='uniform float homeGlaze;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float glancing=1.-saturate(dot(normal,normalize(vViewPosition)));
+   vec3 bounce=homeFill(housePosition+.14*houseNormal,houseNormal);
+   outgoingLight+=homeGlaze*bounce*(.045+.25*glancing*glancing);
+   diffuseColor.a+=.21*glancing*glancing;
+   // The street-facing surface catches a little sky above the distant
+   // roofline. Preserve sightlines from the rooms and the overhead plan.
+   if(!isOrthographic && dot(housePosition.xz-vec2(9.9,6.18),houseNormal.xz)>5.9){
+    vec3 toGlass=normalize(housePosition-cameraPosition);
+    float band=smoothstep(-.05,.36,toGlass.y+.035*sin(8.*toGlass.x+13.*toGlass.z));
+    vec3 sky=mix(vec3(.15,.226,.291),vec3(.037,.056,.115),homeGlaze);
+    outgoingLight=mix(outgoingLight,sky*(.55+band),.78);
+    diffuseColor.a+=.16+.17*band-.11*homeGlaze;
+   }
+   #include <opaque_fragment>`);
+ };
+ glass.customProgramCacheKey=()=>'home-window-v2';
+ return amount;
+}
+
+// Map the local solar altitude onto the established interior palette.
+// Keep manual time presets and independent room circuit controls intact.
+export function solarLighting(h,state,switchMode,weather,real){
+ const y=state.sun[1],rising=h<12;
+ const segment=(a,b,c,d)=>lerp(c,d,clamp((y-a)/(b-a),0,1));
+ const solarHour=rising?
+  (y<.16?segment(-.21,.16,5,6.8):segment(.16,.9,6.8,12)):
+  (y<.06?segment(-.21,.06,20,18.15):y<.46?segment(.06,.46,18.15,16.6):segment(.46,.9,16.6,14));
+ // At high noon and in deep night keep the clock palette. Blend it in
+ // at the shoulders to avoid a second dusk after an early winter sunset.
+ const useClock=Math.max(1-T.MathUtils.smoothstep(y,-.45,-.21),T.MathUtils.smoothstep(y,.46,.65));
+ const v=lightingAt(real?lerp(solarHour,h,useClock):h,switchMode,weather);
+ const source=y>-.09?state.sun:state.moon;
+ if(source===state.sun||source[1]>.065){
+  v[0]=source[0];v[1]=Math.max(.105,source[1]);v[2]=source[2];
+ }else{
+  const len=Math.hypot(...v.slice(0,3));
+  for(let i=0;i<3;i++)v[i]/=len;
+ }
+ if(real&&y>-.21){
+  const sun=T.MathUtils.smoothstep(y,-.15,.08);
+  const warm=new T.Color(rising?0xffce8f:0xff9e64).lerp(new T.Color(0xfff5e9),T.MathUtils.smoothstep(y,.06,.67)).toArray();
+  const power=(weather==='sun'?1:.44)*sun;
+  for(let i=0;i<3;i++)v[9+i]=lerp(v[9+i],warm[i],power);
+ }
+ return v;
+}
+
+export function daylightRig({stage,courtyard,renderer,sun,sky,soft,fill,glass,ground,palette,tiles,furnishings,cache,interior,vista,render}){
  let from=null,to=null,current=null,start=0,pending=false,lastShadow=-Infinity,mode='real',switchMode='auto',lastKey='',lastPaint=-Infinity;
- let weather='sun';
+ let weather='sun',hour=12,inside=false;
+ // Share a single eased weather sample with every shader, including during a
+ // reversal or a minute tick. Do not blend discrete weather in the scheduler.
+ let duration=1000,weatherEnd=0,shadowShift=true;
+ const visual={sun:1,cloud:0,rain:0,snow:0};
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const setting=nightSetting(document.getElementById('home-night'),window,render);
+ const view=eyeAdaptation(),level=eyeAdaptation(setting.boost),glaze=windowGlaze(glass);
+ const moon=new T.Color(0xaac6ff),floorSky=new T.Color(0x849ac2);
  const backdrop=skyBackdrop(stage);
  function select(nextMode=mode,nextSwitch=switchMode,initial=false,skyType=weather){
+  const changed=weather!==skyType;
   weather=skyType;
   mode=nextMode;switchMode=nextSwitch;
-  const h=homeHour(mode),key=[mode,Math.floor(h*60),switchMode,weather].join('/');
+  const date=new Date(),h=homeHour(mode,date),key=[mode,date.toDateString(),Math.floor(h*60),switchMode,weather].join('/');
   if(key===lastKey)return;lastKey=key;
-  to=lightingAt(h,switchMode,weather);to.push(weather==='sun'?1:0);from=current?.slice()||to.slice();start=performance.now();pending=true;
-  if(initial||!current)start-=1000;
+  const state=sampleSky(date,mode,h);
+  hour=h;to=solarLighting(h,state,switchMode,weather,mode==='real');
+  to.push(+(weather==='sun'),...state.sun,...state.moon,state.illumination,
+   +(weather==='cloud'),+(weather==='rain'),+(weather==='snow'));
+  from=current?.slice()||to.slice();start=performance.now();pending=true;
+  shadowShift=!current||Math.hypot(from[0]-to[0],from[1]-to[1],from[2]-to[2])>.00001;
+  if(initial||!current||reduced.matches)weatherEnd=0;
+  else if(changed)weatherEnd=start+2800;
+  duration=weatherEnd>start?weatherEnd-start:1000;
+  if(initial||!current||reduced.matches)start-=duration;
  }
- function apply(time,az=0){
-  if(!pending){backdrop.stars(az);return false}
-  const raw=clamp((time-start)/1000,0,1);
-  if(raw<1&&time-lastPaint<32)return true;
-  lastPaint=time;const t=raw*raw*(3-2*raw);
-  current=to.map((v,i)=>lerp(from[i],v,t));
+ function apply(time,az=0,first=false){
+  const switchView=first!==inside;
+  if(switchView){inside=first;cache.invalidate()}
+  const adjusting=view.pending||level.pending;
+  const eye=view.sample(time,+first),boost=level.sample(time,setting.boost);
+  if(!pending&&!switchView&&!adjusting&&!view.pending&&!level.pending){backdrop.stars(az);return false}
+  const raw=reduced.matches?1:clamp((time-start)/duration,0,1);
+  if(pending&&!switchView&&!adjusting&&raw<1&&time-lastPaint<32)return true;
+  lastPaint=time;
+  if(pending){
+   const t=raw*raw*(3-2*raw);
+   current=raw===1?to:to.map((v,i)=>lerp(from[i],v,t));
+   visual.sun=current[24];visual.cloud=current[32];visual.rain=current[33];visual.snow=current[34];
+  }
   const [dx,dy,dz,key,ambient,rim,bounce,day]=current;
-  sun.position.set(dx,dy,dz).setLength(23).add(sun.target.position);sun.intensity=key;sun.color.fromArray(current,9);
-  sky.intensity=ambient;sky.color.fromArray(current,12);soft.intensity=rim;
-  fill.intensity=bounce;
-  glass.color.fromArray(current,15);glass.opacity=.19+.32*(1-day);
-  backdrop.paint(current,day,az,current[24]);
-  courtyard.daylight(day);
-  ground.material.opacity=.025+.085*day;
-  renderer.toneMappingExposure=.94+.06*day;
-  // Room lamps and emissive fixtures follow the six independent circuits.
-  furnishings.setReflection(.13+.32*day);
-  palette.setDaylight(day);
+  const light=lightBalance(day,eye,boost),night=light.night;
+  if(pending){
+   sun.position.set(dx,dy,dz).setLength(23).add(sun.target.position);sun.intensity=key;sun.color.fromArray(current,9);
+   sky.color.fromArray(current,12);
+   sky.groundColor.setHex(0xc1ac98).lerp(floorSky,night);
+   fill.color.setHex(0xffcf96).lerp(moon,night);
+   glass.color.fromArray(current,15);
+   backdrop.paint(current,day,az,current[24]);
+   ground.material.opacity=.025+.085*day;
+   if(shadowShift&&(time-lastShadow>=230||raw===1)){renderer.shadowMap.needsUpdate=true;lastShadow=time}
+  }
+  sky.intensity=ambient*light.ambient;soft.intensity=rim*light.rim;
+  fill.intensity=bounce*light.fill;
+  glass.opacity=lerp(.16+.17*(1-day),.055+.07*night,eye);
+  glaze.value=night*eye;
+  renderer.toneMappingExposure=light.exposure;
+  interior.adapt(night,eye);
+  courtyard.daylight(day,visual,vista.field,first?eye:0);
+  vista.update(first,day,hour,visual,night,{sun:current.slice(25,28),moon:current.slice(28,31),illumination:current[31]});
+  // Three r160 applies environment gains per material.
+  furnishings.setReflection(light.reflection);
+  palette.setDaylight(day,night,eye,boost);
   for(const tile of tiles.values())tile.material.envMapIntensity=palette.finish(tile.material.name).envMapIntensity;
   cache.refreshLayers();
-  if(time-lastShadow>=230||raw===1){renderer.shadowMap.needsUpdate=true;lastShadow=time}
-  pending=raw<1;return pending;
+  pending=raw<1;return pending||view.pending||level.pending;
  }
- return {select,apply};
+ return {select,apply,visual,dispose(){setting.dispose();vista.dispose();courtyard.dispose?.()}};
 }
 
 // Only run when a luminous model is first decoded. Reuse each mesh's original

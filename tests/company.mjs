@@ -233,11 +233,11 @@ test('Both home_now routes observe the same weather without changing tool schema
  const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
  for(const residentId of ['primary','companion']){
   let def;const state={residentId,description:'在客厅',motion:'idle',kind:'idle',room:'客厅',startedAt:now,updatedAt:now};
-  registerHomeNow({tools:{registerTransient:v=>def=v}},()=>state);
+  registerHomeNow({sessions:{current:async()=>'live'},tools:{registerTransient:v=>def=v}},()=>state);
   const staticHash=hash(def),prefix=hash(stateLine(state));
   for(const [sky,title] of Object.entries(skies)){
    state.weather=sky;
-   const {content:v}=await def.run({scope:'now'},{});
+   const {content:v}=await def.run({scope:'now'},{id:'live',channel:'web',permission:'ask',personaId:'owner'});
    assert.equal(v.weather,sky);assert.equal(v.weatherLabel,title);assert.match(v.text,new RegExp('模拟天气：'+title));
    assert.equal(hash(def),staticHash);assert.equal(hash(stateLine(state)),prefix);
   }

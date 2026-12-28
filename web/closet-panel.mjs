@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {shelves,names,daily} from './wardrobe.mjs';
-import {owner,selections,effectiveLook,dressingClaim} from './closet-rules.mjs';
+import {owner,selections,closetSummary,dressingClaim} from './closet-rules.mjs';
 import {request} from './household.mjs';
 import {checkResident} from './model-rules.mjs';
 import {maxModelBytes} from './glb-format.mjs';
@@ -9,7 +9,7 @@ import {prepareRig} from './mixamo.mjs';
 
 export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleWear=()=>null){
  const $=id=>document.getElementById(id),dialog=$('closet-panel'),list=$('closet-list');
- const status=$('closet-now'),tabbar=$('closet-tabs');
+ const status=$('closet-now'),tabbar=$('closet-tabs'),tools=$('closet-tools');
  let guest=false,busy=false,profile=null,stamp='',shelf=0;
  const pending=[null,null];
  function progress(){
@@ -28,10 +28,10 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
    }
   }
  }
- document.addEventListener('home:wear-visible',progress);
+ document.addEventListener('home:wear-visible',update);
  const pick=document.createElement('input'),add=document.createElement('button');
  pick.type='file';pick.accept='.glb';pick.hidden=true;
- add.textContent='导入完整角色 GLB';add.onclick=()=>pick.click();tabbar.append(pick,add);
+ add.id='closet-import';add.type='button';add.textContent='导入完整角色 GLB';add.onclick=()=>pick.click();tools.append(pick,add);
  $('closet-rule').textContent='选择带完整 Mixamo 骨架的角色或已穿好服装的整模，最大 64 MiB。切换会重新打开房间。';
  async function task(job){
   if(busy)return;
@@ -43,7 +43,7 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
   list.replaceChildren();
   for(const {id,name} of [{id:'',name:'大肥鱼'},...profile.models.filter(m=>m.enabled!==false)]){
    const row=document.createElement('li'),button=document.createElement('button');
-   button.type='button';button.textContent=name;button.style.padding='14px';
+   button.type='button';button.textContent=name;button.className='closet-model';
    button.disabled=id===selected;button.setAttribute('aria-pressed',String(button.disabled));
    if(button.disabled)status.textContent='当前造型 · '+name;
    button.onclick=()=>task(async()=>{
@@ -70,7 +70,7 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
  for(const key of ['mainOriginal','guestOriginal'])try{root[key]=localStorage.getItem('home-'+key)||'0'}catch{}
  const key=()=>guest?'guestOriginal':'mainOriginal';
  const original=()=>root[key()]==='1'&&!selected().outfit&&!selected().shoe;
- const mode=document.createElement('button');tabbar.append(mode);
+ const mode=document.createElement('button');mode.id='closet-mode';mode.type='button';tools.append(mode);
  function toggle(on){
   root[key()]=on?'1':'0';try{localStorage.setItem('home-'+key(),root[key()])}catch{}
   stamp='';choose(shelf);redraw();
@@ -81,8 +81,8 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
   status.textContent=original()?'已选择原装外观。':'已启用衣柜换装，点击下方衣物即可换上。';
  };
  const customButton=document.createElement('button');
- customButton.textContent='我的衣柜';customButton.type='button';customButton.id='my-wardrobe';
- tabbar.append(customButton);
+ customButton.textContent='自定义衣鞋';customButton.type='button';customButton.id='my-wardrobe';
+ tools.append(customButton);
  const selected=()=>selections(profile,owner(profile,guest));
  function adoptProfile(next){
   if(!dialog.open||!next||profile&&profile.revision>=next.revision)return;
@@ -97,12 +97,26 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
  customButton.onclick=async()=>{
   if(busy)return;
   const {openFittingRoom}=await import('./fitting-room.mjs');
-  await openFittingRoom(guest,accept,other=>(other?house:primary).sample()?.wear);
+  await openFittingRoom(guest,accept,other=>(other?house:primary).sample()?.wear,visibleWear);
  };
- const tabs=[...shelves.map(({name,items})=>name+' · '+items.length),'角色模型'].map((title,i)=>{
-  const tab=document.createElement('button');tab.textContent=title;tab.type='button';
-  tab.onclick=()=>{if(!busy)choose(i)};tabbar.insertBefore(tab,pick);return tab;
+ const tabs=Array.from({length:shelves.length+1},(_,i)=>{
+  const tab=document.createElement('button');
+  tab.type='button';tab.setAttribute('aria-controls','closet-list');
+  const full=document.createElement('span'),short=document.createElement('span');
+  short.className='closet-short';tab.append(full,short);
+  tab.onclick=()=>{if(!busy){choose(i);list.scrollTop=0}};
+  tabbar.append(tab);return tab;
  });
+ function describeShelf(tab,i){
+  const name=i===0&&guest?'客房衣柜':shelves[i]?.name;
+  const label=name?name+' · '+shelves[i].items.length:'角色模型';
+  tab.setAttribute('aria-label',label);tab.firstChild.textContent=label;
+  tab.lastChild.textContent=name?name.replace('衣柜',''):'模型';
+  if(name){
+   const count=document.createElement('b');count.textContent=shelves[i].items.length;
+   tab.lastChild.append(count);
+  }
+ }
  const classic=()=>root.classic==='pair'||(!guest&&root.classic==='primary');
  function choose(i){
   if(!profile)return;
@@ -110,13 +124,18 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
   const layered=!!profile.models.find(m=>m.id===id)?.fit;
   const custom=!classic()&&!layered&&id;
   shelf=custom?3:i;stamp='';
-  tabs[0].textContent=(guest?'客房衣柜':'主卧衣柜')+' · 5';
-  tabs.forEach((t,j)=>{t.hidden=j===3?classic():!!custom;t.setAttribute('aria-pressed',String(j===shelf))});
+  if(list.dataset.shelf!==String(shelf))list.scrollTop=0;
+  list.dataset.shelf=String(shelf);
+  tabs.forEach((t,j)=>{
+   describeShelf(t,j);t.hidden=j===3?classic():!!custom;
+   t.setAttribute('aria-pressed',String(j===shelf));
+  });
+  tabbar.parentElement.hidden=false;
   mode.hidden=!!(selected().outfit||selected().shoe)||classic()||layered||shelf===3;add.hidden=shelf!==3;
   mode.textContent=original()?'启用衣柜换装':'穿回原装';
   if(shelf===3){
    $('closet-rule').textContent='导入完整 Mixamo 角色，最大 64 MiB。切换模型后重新打开房间。内置衣物仅适配大肥鱼与兼容的专用骨架。';
-   show(profile);return;
+   show(profile);update();return;
   }
   update();
  }
@@ -124,8 +143,10 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
   if(busy)return;profile=null;shelf=3;guest=other;
   // Reopening to check progress must not cancel the trip just accepted.
   if(!guest&&primary.info().intent?.type!=='wear')primary.interrupt();
-  $('closet-heading').textContent=guest?'同住者的衣柜':'主住户的衣柜';
-  status.textContent='正在读取衣柜…';dialog.showModal();list.replaceChildren();
+  $('closet-heading').textContent=guest?'同住者换装':'主住户换装';
+  status.textContent='正在读取衣柜…';$('closet-rule').textContent='';
+  tabbar.parentElement.hidden=true;list.replaceChildren();dialog.showModal();
+  dialog.scrollTop=0;list.scrollTop=0;
   task(async()=>{const latest=await request('household'),shared=house.state().cfg;
    if(!dialog.open)return;
    profile=shared?.revision>latest.revision?shared:latest;choose(i)});
@@ -141,26 +162,30 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
  function update(){
   if(pending[0]||pending[1])progress();
   const {life,connected,cabs}=primary.info();
-  if(!dialog.open||shelf===3||!profile)return;
+  if(!dialog.open||!profile)return;
   const p=guest?house.sample():primary.sample(),wear=p?.wear,today=guest?{}:daily(life),cab=(guest?house.state().cabs:cabs)?.[shelf];
-  const pinned=selected(),look=effectiveLook(pinned,wear);
-  const reason=primary.info().editing?'请先结束家具编辑，再选择衣物。':
+  const pinned=selected(),mounted=visibleWear(guest);
+  const reason=shelf===3?'':primary.info().editing?'请先结束家具编辑，再选择衣物。':
    !p||p.motion==='away'?(guest?'同住者不在家，回家后才能换装。':'主住户暂未到家，稍后再试。'):
    guest&&['arriving','leaving'].includes(house.state().cfg?.visit)?'请等同住者进出门后再换装。':
    !cab?'请先摆放'+(guest&&!shelf?'客房衣柜':shelves[shelf].name)+'。':'';
   const currentOrder=guest?house.state().order:primary.info().intent;
   const processing=(currentOrder?.type||currentOrder?.kind)==='wear'&&currentOrder.item!==wear?.outfit&&currentOrder.item!==wear?.shoe?currentOrder.item:null;
-  const next=JSON.stringify([profile?.revision,connected,!!p,wear,shelf,cab?.name,today,reason,processing]);
+  const next=JSON.stringify([profile?.revision,connected,!!p,wear,shelf,cab?.name,today,reason,processing,mounted]);
   if(stamp===next)return;stamp=next;
-  $('closet-now').textContent=original()?'当前穿着 · 原装':!wear?'等待生活日程连接':
-   (connected?'正在穿':'上次穿着')+' · '+(look.outfit?.name||names[wear.outfit])+'  /  '+(look.shoe?.name||names[wear.shoe]||'赤脚');
+  status.textContent=closetSummary(profile,guest,mounted,wear,original(),connected);
+  if(shelf===3){
+   const model=profile.models.find(m=>m.id===(guest?profile.path:profile.avatar));
+   status.textContent='当前造型 · '+(model?.name||'大肥鱼')+' · '+status.textContent;
+   return;
+  }
   $('closet-rule').textContent=reason||'点击整张卡片，住户会走到'+(guest&&!shelf&&cab?.id===cabs?.[0]?.id?'主卧衣柜':guest&&!shelf?'客房衣柜':shelves[shelf].name)+'前'+(shelf===2?'换鞋。':'换装。');
   tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===shelf)));
   list.replaceChildren();
   for(const id of shelves[shelf].items){
    const card=document.createElement('li'),img=document.createElement('img'),label=document.createElement('strong');
    const pin=pinned[shelf===2?'shoe':'outfit'];
-   const worn=!pin&&(id===wear?.outfit||id===wear?.shoe);
+   const worn=mounted?.split('/')[shelf===2?1:0]===String(id);
    const tag=id===processing?'换装中':worn&&!original()?(connected?'穿着中':'上次穿着'):id===10?'睡前':id===1?'居家':
      id===today.home?'今日居家':[today.out,today.shoes].includes(id)?'今日外出':'';
    card.classList.toggle('worn',worn&&!original());
@@ -168,9 +193,9 @@ export function closetPanel(primary,house,feedback=()=>{},redraw=()=>{},visibleW
    card.append(img,label);
    if(tag){const marker=document.createElement('span');marker.textContent=tag;card.append(marker)}
    const button=document.createElement('button');button.type='button';button.textContent='换上';
-   button.disabled=(worn&&!original())||!!reason||id===processing;
+   button.disabled=(worn&&!original()&&!pin)||!!reason||id===processing;
    if(id===processing)button.textContent='换装中';
-   if(worn&&!original())button.textContent='已穿上';
+   if(worn&&!original()&&!pin)button.textContent='已穿上';
    button.setAttribute('aria-label',button.textContent+names[id]);
    card.classList.toggle('selectable',!button.disabled);
    card.onclick=e=>{if(e.target!==button&&!busy&&!button.disabled)button.click()};

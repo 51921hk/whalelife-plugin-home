@@ -3,7 +3,7 @@
 // 数据落在 data/life/state.json，并额外写一份 data/life/prompt.txt 供其它插件注入提示词
 import fs from 'node:fs';
 import {hours} from '../web/routine-config.mjs';
-import {metabolism} from './body-clock.mjs';
+import {metabolism,refreshment} from './body-clock.mjs';
 import {agendaService} from './agenda-service.mjs';
 import {publicAgenda} from './agenda.mjs';
 import path from 'node:path';
@@ -493,7 +493,11 @@ export function startLife(ctx) {
 
 
   log('已加载', { energy: Math.round(state0.energy), mood: Math.round(state0.mood) });
-  return {agenda,load:loadState,observed,write:writeLine,connect(read:()=>any,line:(p:any)=>string){
+  return {agenda,load:loadState,observed,write:writeLine,refreshment:()=>{
+    const s=loadState();
+    metabolism(s,agenda.current().active,new Date(),true,agenda.policy());
+    return saveState(refreshment(s));
+  },connect(read:()=>any,line:(p:any)=>string){
     homeRead=read;homeLine=line;agenda.manage();
   }};
 }

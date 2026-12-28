@@ -81,9 +81,11 @@ export function outfitFit(template,bones,generic=false){
 // Custom characters have no common UV layout. Mask by the original rig weights.
 function genericFit(base){
  const onlyShoes={value:false},neck=new T.Group();
- function install(active){
+ let worn;
+ function install(active,model=base.parent){
+  worn=active;
   const mats=new Set();
-  base.parent.traverse(m=>{
+  model.traverse(m=>{
    if(!m.isSkinnedMesh)return;
    const {skinIndex:i,skinWeight:w}=m.geometry.attributes;
    const attr=new T.BufferAttribute(new Float32Array(i.count*2),2);
@@ -111,5 +113,5 @@ function genericFit(base){
    };
   }
  }
- return {base,install,neck,onlyShoes,generic:true};
+ return {base,install,neck,onlyShoes,generic:true,bindSkin:model=>install(worn,model)};
 }

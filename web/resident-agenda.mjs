@@ -15,7 +15,7 @@ import {habitNames,habitRooms,habitOptions} from './home-habits.mjs';
 export const typeNames={...habitNames,garden:'庭院散步',terrace:'露台长凳小憩',meal:'用餐 / 小食',cook:'主题料理',wardrobe:'整理穿搭',desk:'电脑任务',tidy:'房间打理',sofa:'沙发阅读',tv:'沙发看电视',stroll:'在屋里走走',phoneRead:'手机看小说',phoneBili:'手机逛 B 站',phoneChat:'手机群聊'};
 const homes={...habitRooms,garden:'庭院',terrace:'庭院',meal:'餐厅',dining:'餐厅',tvPick:'客厅',cook:'厨房',wardrobe:'主卧',desk:'书房',tidy:'客厅',sofa:'客厅',tv:'客厅',nap:'主卧',sleep:'主卧',window:'窗边',stroll:'客厅',phoneRead:'客厅',phoneBili:'客厅',phoneChat:'客厅'};
 export function activityPresence(a,life){
- return {...life,location:homes[a.kind],activity:a.title,sofaMode:plannedSofa(a),waitMeal:a.waitMeal,activityKind:a.kind,activityToken:a.token,customId:a.customId,sleep:a.kind==='sleep'?'asleep':'awake',movedDuringActivity:false};
+ return {...life,location:homes[a.kind],activity:a.title,sofaMode:plannedSofa(a),waitMeal:a.waitMeal,activityKind:a.kind,activityToken:a.token,customId:a.customId,motionId:a.motionId,sleep:a.kind==='sleep'?'asleep':'awake',movedDuringActivity:false};
 }
 export function houseCapabilities(layout,cabs,windows,objects=[]){
  const map=new Map(layout.assets.map(a=>[a.id,a])),available=[...habitOptions(objects),'garden','terrace','tidy','stroll','phoneRead','phoneBili','phoneChat'],televisions=[];

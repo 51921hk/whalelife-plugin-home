@@ -1,4 +1,5 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {bindMotion} from './custom-motion.mjs';
 import * as T from './vendor/three.mjs';
 import {rigSource} from './guest-model.mjs';
 import {disposeModel} from './glb-model.mjs';
@@ -15,7 +16,7 @@ import {dresser} from './wear.mjs';
 import {owner,selections} from './closet-rules.mjs';
 
 // A private rig, never a clone of the live resident's shader or animation state.
-export async function mannequin(canvas,cfg,guest,wear){
+export async function mannequin(canvas,cfg,guest,wear={outfit:guest?7:14,shoe:1}){
  const {template,dimensions,stock,fit}=await rigSource().fit(guest,cfg);
  const key=owner(cfg,guest);
  let change,renderer;
@@ -47,7 +48,17 @@ export async function mannequin(canvas,cfg,guest,wear){
   renderer.debug.onShaderError=()=>{shaderError=true};
   renderer.setSize(670,850,false);
   const pose={motion:'idle',age:2,transfer:1,time:1,wear};
-  let az=0,sit=false,near=false,stride=0;
+  let az=0,sit=false,near=false,stride=0,preview,source;
+  function supportsMotion(clip){
+   if(clip!==source){preview=bindMotion(clip,anatomy);source=clip}
+   return true;
+  }
+  async function dress(){
+   const look=selections(cfg,key);
+   if(!layered&&!look.outfit&&!look.shoe){change.original();return}
+   pose.wear={outfit:look.outfit?.slot??wear.outfit,shoe:look.shoe?.slot??wear.shoe};
+   await change(pose.wear,pose,look);
+  }
   function draw(view={}){
    if(view.az!=null)az=view.az;
    if(view.sit!=null)sit=view.sit;
@@ -62,7 +73,8 @@ export async function mannequin(canvas,cfg,guest,wear){
     pose.feet=[1,-1].map(s=>({x:s*.071,yaw:0,z:.081*s*stride,lift:s===stride?.013:0,swing:s===stride?1:0}));
     rig.walk(pose,template);
    }else rig.relax(pose);
-   rig.finish(!sit&&!stride,pose);rig.fingers(pose,.05,stock);
+   if(view.clip&&supportsMotion(view.clip))preview(view.elapsed||0,view.loop,true);
+   rig.finish(!sit&&!stride,pose,view.clip?'custom':'',view.clip?1:1/60);rig.fingers(pose,.05,stock);
    tail?.set(sit?1:0,0);change.animate(pose,.04);
    const radius=(near?.202:.573)*h;
    const y=(near?.119:.495)*h+(sit?.04:0),z=sit?.13:.035;
@@ -72,7 +84,7 @@ export async function mannequin(canvas,cfg,guest,wear){
    renderer.render(scene,camera);
    if(shaderError||renderer.getContext().isContextLost())throw Error('试穿渲染失败，请检查材质或减少贴图。');
   }
-  return {dispose,draw,async apply(fit,buffer){
+  return {dispose,draw,dress,supportsMotion,async apply(fit,buffer){
    const draft={...fit,buffer,id:'preview',version:++serial};
    const look={...selections(cfg,key),[fit.kind]:draft};
    pose.wear={outfit:look.outfit?.slot??wear.outfit,shoe:look.shoe?.slot??wear.shoe};

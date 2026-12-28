@@ -1,52 +1,9 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {environmentAt,plainSky,updateSky} from './web/home-weather.mjs';
+export {createWeather} from './weather-service.mjs';
 import {activityTarget} from './web/resident-activity.mjs';
 import {roomAt} from './web/resident-path.mjs';
 import {windowTarget} from './web/resident-agenda.mjs';
 import {distance,present,reserve,physical,slot} from './web/roommates.mjs';
-import {body,reply} from './bridge-peer.ts';
-
-export function createWeather(ctx,serialize,refresh){
- const file='home-weather-v1.json';
- let saved=plainSky();
- const read=now=>environmentAt(saved,now);
- async function init(){
-  const v=await ctx.config.read(file);
-  if(v&&Number.isSafeInteger(v.revision)&&Number.isFinite(v.since)){
-   const copy=plainSky();
-   for(const key of ['weather','auto','lights','plants']){
-    try{updateSky(copy,{key,value:v[key]},0);copy[key]=v[key]}catch{}
-   }
-   saved={...copy,revision:v.revision,since:v.since};
-  }
- }
- const handler=async(req,res)=>{
-  res.setHeader?.('Cache-Control','no-store');
-  try{
-   const cmd=req.method==='GET'?null:req.method==='POST'&&/^application\/json/.test(req.headers['content-type']||'')?await body(req,1024):false;
-   if(cmd===false)return reply(res,{error:'请求格式不正确'},400);
-   let sent;
-   const result=await serialize(async()=>{
-    if(cmd){
-     const v=updateSky(saved,cmd,Date.now());
-     await ctx.config.save(file,v);saved=v;sent=refresh(Date.now());
-    }
-    return read(Date.now());
-   });
-   // Never hold the shared command queue while waiting for the peer:
-   // a presence response can itself contain a command requiring this queue.
-   if(sent){
-    let timer;
-    try{await Promise.race([sent,new Promise(done=>{timer=setTimeout(done,450)})])}
-    finally{clearTimeout(timer)}
-   }
-   reply(res,result);
-  }catch(e){reply(res,{error:'天气或装饰未保存，请重试'},400)}
- };
- ctx.web.page('/plugins/home/weather',handler);ctx.web.api('/plugins/home/weather',handler);
- return {init,read};
-}
-
 // Score only destinations the existing seat resolver would actually grant.
 // The final path and reservation are still made by the normal movement code.
 export function nearbyChoices(i,actors,objects,windows,allow=true){

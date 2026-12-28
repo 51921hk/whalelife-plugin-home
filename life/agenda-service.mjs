@@ -3,7 +3,7 @@ import {markArrived,setClock} from '../web/routine-config.mjs';
 import {store,reconcile} from './rhythm.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import {openDay,drive,editAgenda,publicAgenda,refreshWindow} from './agenda.mjs';
+import {openDay,drive,editAgenda,publicAgenda,refreshWindow,watchEnded} from './agenda.mjs';
 
 import {activityView} from '../web/routine-items.mjs';
 const capabilities=['desk','sofa','sleep','nap','cook','meal','wardrobe','tv','window','tidy','stroll','phoneRead','phoneBili','phoneChat','tvPick','wash','groom','bathroom','shoes','entryMirror','garden','terrace'];
@@ -56,9 +56,9 @@ export function agendaService(dir,role='primary',rhythm=store(dir),id='primary')
   if(started)p.revision++;
   const witnessed=!managed||c.arrival?.token===a?.token||c.completed===a?.token;
   const finished=witnessed&&a?.endsAt&&now>=a.endsAt;
-  const viewing=a?.kind==='tv'&&c.tv?.state==='playing';
-  const ended=a?.kind==='tv'&&a.beganAt&&c.tv?.state==='ended';
-  const completed=ended||finished&&!viewing?a.token:undefined;
+  // A timer alone cannot establish that a requested programme ended.
+  const needsEnd=a?.kind==='tv'&&(a.video||c.tv?.state==='playing');
+  const completed=watchEnded(p,c.tv)||finished&&!needsEnd?a.token:undefined;
   let changed=drive(p,{...c,...conditions(now),pins:pins(),completed},life,new Date(now),Math.random,role,policy())||started;
   if(c.fromHome){
    const known=[...new Set(c.available)].sort();
@@ -116,7 +116,9 @@ export function agendaService(dir,role='primary',rhythm=store(dir),id='primary')
     if(params?.signal?.aborted)return;
     const cmd=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if(cmd.op==='pulse')return reply(200,publicAgenda(pulse(cmd,load())));
-    const p=structuredClone(current());editAgenda(p,cmd,new Date(),Math.random,role,policy());save(p);return reply(200,publicAgenda(p));
+    const p=structuredClone(current());
+    if(editAgenda(p,cmd,new Date(),Math.random,role,policy()))save(p);
+    return reply(200,publicAgenda(p));
    }catch(e){reply(e.status||400,{error:e.message,...(e.status===409?{agenda:publicAgenda(current())}:{})})}
   };
   ctx.web.page(url,handle);

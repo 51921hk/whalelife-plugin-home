@@ -1,34 +1,54 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import * as T from './vendor/three.mjs';
 import {zoneOf} from './house.mjs';
-import {wet} from './home-weather.mjs';
+import {precinct} from './street-map.mjs';
 
-// One stream of camera-facing quads. A flake never wraps through the house:
-// its whole trajectory (including sway) belongs to one of four outside strips.
+// One stream of camera-facing quads. The overhead view uses only the four
+// courtyard strips. Street drops wrap in world space outside the fence and
+// fade before reaching the edge of the moving first-person catchment.
 function precipitation(){
  const geo=new T.InstancedBufferGeometry(),plane=new T.PlaneGeometry(2,2);
  geo.setIndex(plane.index);geo.setAttribute('position',plane.attributes.position);
  const coords=[];let seed=3192;
+ const {cx,cz,halfWidth,halfDepth}=precinct;
+ const west=cx-halfWidth,east=cx+halfWidth,north=cz-halfDepth,south=cz+halfDepth;
+ const bounds=[cx,cz,halfWidth,halfDepth].map(n=>n.toFixed(3)).join(',');
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- for(let i=0;i<1680;i++){
-  const u=random(),v=random(),side=i%6;
-  const x=side<4?-.82+21.4*u:side===4?-2.19+1.55*u:20.43+1.55*u;
-  const z=side<4?(side<2?13.04+v*2.08:-2.28+v*1.62):v*13.22-.45;
+ for(let i=0;i<1320;i++){
+  const u=random(),v=random(),side=i%10;
+  const x=side<6?west+(east-west)*u:side<8?west+(-.64-west)*u:20.43+(east-20.43)*u;
+  const z=side<6?(side<4?13.04+v*(south-13.04):north+v*(-.66-north)):v*13.70-.66;
   coords.push(x,z,random(),random());
  }
+ for(let i=0;i<660;i++)coords.push(random()*14,south+1+random()*14,random(),random());
  geo.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(coords),4));geo.instanceCount=coords.length/4;
  const material=new T.ShaderMaterial({
   depthWrite:false,depthTest:true,transparent:true,toneMapped:false,
-  uniforms:{clock:{value:0},snow:{value:0},pixel:{value:.014}},
+  uniforms:{clock:{value:0},rain:{value:0},snow:{value:0},pixel:{value:.014}},
   vertexShader:`
    attribute vec4 seed;
-   uniform float clock,snow,pixel;
+   uniform float clock,rain,snow,pixel;
    varying vec2 st;
-   varying float fade;
+   varying float fade,flake;
    void main(){
-    float t=fract(seed.z+clock*mix(1.48,.192,snow)*(.68+.49*seed.w));
-    float sway=sin(1.46*clock+seed.z*132.)*snow;
+    // Only change the speed/shape of a particle while its alpha is zero.
+    // Blending speed times an absolute clock would make the entire sky jump.
+    float rank=.06+.88*fract(seed.z*31.43+seed.w*73.79);
+    vec2 strength=vec2(rain-rank,snow-(1.-rank));
+    flake=step(strength.x,strength.y);
+    float density=smoothstep(0.,.06,max(strength.x,strength.y))*(.4+.6*max(rain,snow));
+    float t=fract(seed.z+clock*mix(1.48,.192,flake)*(.68+.49*seed.w));
+    float sway=sin(1.46*clock+seed.z*132.)*flake;
     vec3 p=vec3(seed.x+.155*sway+.23*(t-.5),3.9-4.02*t,seed.y+.093*sway);
+    const vec4 garden=vec4(${bounds});
+    if(seed.y>garden.y+garden.w+.5){
+     vec2 offset=mod(p.xz-cameraPosition.xz+7.,14.)-7.;
+     p.xz=cameraPosition.xz+offset;
+     vec2 edge=abs(p.xz-garden.xy)-garden.zw;
+     density*=smoothstep(-.2,.3,max(edge.x,edge.y))*(1.-smoothstep(5.,7.,length(offset)));
+     if(projectionMatrix[2][3]>=0.)density=0.;
+    }
+    if(density<=0.){gl_Position=vec4(2.,2.,2.,1.);st=vec2(0.);fade=0.;return;}
     // In cutaway mode a drop on the near side can project onto the
     // living room. Stop it where the viewing ray crosses the footprint.
     vec3 back=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
@@ -43,21 +63,20 @@ function precipitation(){
     vec2 axis=(viewMatrix*vec4(-.215,1.,.12,0.)).xy;
     vec2 along=normalize(axis+vec2(.0001,0.));
     float r=max(.014+.018*seed.w,pixel*(.93+.64*seed.w));
-    float w=mix(max(.006,pixel*.69),r,snow);
-    float h=mix(max(.066,length(axis)*(.135+.082*seed.w)),r,snow);
+    float w=mix(max(.006,pixel*.69),r,flake);
+    float h=mix(max(.066,length(axis)*(.135+.082*seed.w)),r,flake);
     eye.xy+=along*position.y*h+vec2(along.y,-along.x)*position.x*w;
     gl_Position=projectionMatrix*eye;
     st=position.xy;
-    fade=outside*smoothstep(.0,.08,t)*(1.-smoothstep(.88,1.,t))*(.50+.5*seed.w);
+    fade=density*outside*smoothstep(.0,.08,t)*(1.-smoothstep(.88,1.,t))*(.50+.5*seed.w);
    }`,
   fragmentShader:`
    varying vec2 st;
-   varying float fade;
-   uniform float snow;
+   varying float fade,flake;
    void main(){
     float r=dot(st,st);
-    float alpha=mix((1.-smoothstep(.0,1.,r))*(.52-.24*st.y),1.-smoothstep(.19,1.,r),snow);
-    gl_FragColor=vec4(mix(vec3(.69,.85,.96),vec3(.99,.986,1.),snow),alpha*fade);
+    float alpha=mix((1.-smoothstep(.0,1.,r))*(.52-.24*st.y),1.-smoothstep(.19,1.,r),flake);
+    gl_FragColor=vec4(mix(vec3(.69,.85,.96),vec3(.99,.986,1.),flake),alpha*fade);
    }`
  });
  const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;
@@ -140,16 +159,21 @@ export function patio(scene,windows){
  let plants=foliage(windows),active=false;
  lights.visible=plants.visible=false;
  scene.add(layer);layer.add(stream,plants,lights);
+ function climate({rain,snow}){
+  u.rain.value=rain;u.snow.value=snow;
+  stream.visible=active=rain+snow>0;
+ }
  return {
-  configure(v){
-   lights.visible=v.lights;plants.visible=v.plants;active=wet(v.weather);
-   u.snow.value=+(v.weather==='snow');stream.visible=active;
+  configure(v,blend){
+   lights.visible=v.lights;plants.visible=v.plants;
+   climate(blend||{rain:+(v.weather==='rain'),snow:+(v.weather==='snow')});
   },
   windows(wins){
    const old=plants;plants=foliage(wins);plants.visible=old.visible;layer.remove(old);layer.add(plants);
    old.geometry.dispose();old.material.dispose();
   },
-  tick(t,size,reduce){
+  tick(t,size,reduce,blend){
+   if(blend)climate(blend);
    if(!active)return;
    u.clock.value=reduce?0:t*.001;u.pixel.value=size;
   },

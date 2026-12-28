@@ -41,7 +41,7 @@ export function homeSocial(ctx,dir,agenda){
  function configure(c){
   if(typeof c.enabled!=='boolean'||!['read','reply'].includes(c.mode)||!Number.isInteger(c.cooldown)||c.cooldown<1||c.cooldown>1440||!Array.isArray(c.allow)||c.allow.length>100||!c.allow.every(digits))throw Error('请检查群聊设置，冷却可选 1–1440 分钟。');
   if(c.enabled&&(!online||!c.allow.length||!c.allow.every(id=>groups.some(g=>g.id===id))))throw Error('请先连接 QQ 并选择允许的群。');
-  cancel();forget();save({...state,prefs:{enabled:c.enabled,mode:c.mode,allow:[...new Set(c.allow)],account:account||state.prefs.account,cooldown:c.cooldown,after:Date.now()}});
+  cancel();forget();save({...state,prefs:{enabled:c.enabled,mode:c.mode,allow:[...new Set(c.allow)],account:account||state.prefs.account,cooldown:c.cooldown,after:Math.max(Date.now(),(state.prefs.after||0)+1)}});
  }
  function current(token){const a=agenda.current().active;return a?.kind==='phoneChat'&&a.token===token}
  let lastToken='',activeId='';
@@ -94,7 +94,10 @@ export function homeSocial(ctx,dir,agenda){
    if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return reply(415,{error:'请使用 JSON'});
    const parts=[];let n=0;for await(const b of req){n+=b.length;if(n>8192)throw Error('请求过大');parts.push(b)}
    const c=JSON.parse(Buffer.concat(parts).toString());if(c.op==='cancel'){cancel();return reply(200,snapshot())}
-   if(c.op==='settings'){editing++;cancel();try{await refresh(signal);signal.throwIfAborted();configure(c);return reply(200,snapshot())}finally{editing--}}
+   if(c.op==='settings'){editing++;cancel();try{await refresh(signal);signal.throwIfAborted();
+    // Settings and studio may be open simultaneously. Compare immediately before writing.
+    if(c.revision!==undefined&&c.revision!==(state.prefs.after||0))return reply(200,{...snapshot(),conflict:true});
+    configure(c);return reply(200,snapshot())}finally{editing--}}
    await refresh(signal);
    if(c.op==='probe'){
     if(!online||!groups.some(g=>g.id===c.group))throw Error('请先连接 QQ 并选中已获授权的群。');

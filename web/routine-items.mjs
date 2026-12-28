@@ -86,11 +86,13 @@ export function sofaMode(p){
 // or anthology. A manual seat or a custom template need not mean reading.
 export function plannedSofa(a){
  if(a?.kind!=='sofa')return;
+ if(a.motionId)return 'rest';
  if(a.sofaMode==='read'||a.sofaMode==='rest')return a.sofaMode;
  if(!a.customId&&!/休息|打盹|坐一会|小憩|发呆/.test(a.title||''))return 'read';
  return sofaMode({kind:'sofa',label:a.title});
 }
 export function readsBook(p){
+ if(p?.motionId)return false;
  if(p?.kind==='sofa')return sofaMode(p)==='read';
  return !p?.handset&&(p?.kind==='desk'&&!/电脑|游戏|galgame/i.test(p.label)||/看书|读书|读小说|日记/.test(p?.label));
 }

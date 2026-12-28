@@ -24,7 +24,11 @@ function legMaterial(skirt){
   s.fragmentShader=s.fragmentShader.replace('#include <tonemapping_fragment>',`
    #include <tonemapping_fragment>
    vec3 bounced=diffuseColor.rgb*vec3(1.,.985,.977);
-   gl_FragColor.rgb+=max(vec3(0.),bounced-gl_FragColor.rgb)*.39;
+   float legLift=.39;
+   #ifdef HOME_MATERIAL_LIFT
+    legLift*=HOME_MATERIAL_LIFT;
+   #endif
+   gl_FragColor.rgb+=max(vec3(0.),bounced-gl_FragColor.rgb)*legLift;
   `);
  };
  skin.customProgramCacheKey=()=>skirt?'skirt-lining-2':'home-skin-fill';
@@ -260,7 +264,12 @@ export function dresser(template,stage,redraw,spring,fit=null,layered=false){
      transformed=mix(transformed,pelvis+seam,drape);
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <tonemapping_fragment>',
-      '#include <tonemapping_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,diffuseColor.rgb,.34);');
+      `#include <tonemapping_fragment>
+       float clothLift=.34;
+       #ifdef HOME_MATERIAL_LIFT
+        clothLift*=HOME_MATERIAL_LIFT;
+       #endif
+       gl_FragColor.rgb=mix(gl_FragColor.rgb,diffuseColor.rgb,clothLift);`);
    };
    if(id>=5&&id<=14)spring?.bind(g,material,'sleeve',id);
    groundBounce(material);transitionMaterial(material);

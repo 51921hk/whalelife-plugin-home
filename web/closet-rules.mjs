@@ -25,6 +25,29 @@ export function followModel(c,guest,id){
  const k=closetKey(id,guest),old=closetKey(id,!guest);
  if(!c.closets[k]?.items?.length&&c.closets[old]){c.closets[k]=c.closets[old];delete c.closets[old]}
 }
+// A selection expresses intent. Only the renderer can confirm an attachment,
+// including its asset revision when the same item has just been edited.
+export function wornStatus(item,selected,marker,wear){
+ if(!item.enabled)return '已停用';
+ const shoe=item.kind==='shoe';
+ if(marker?.split('/')[shoe?1:0]===item.id+'@'+item.version)return '已穿上';
+ if(!selected)return '已入柜';
+ if(marker===undefined||wear?.shoe===-1&&(shoe||wear.outfit===10))return '已选用';
+ return '待载入 / 等待重试';
+}
+export function closetSummary(cfg,guest,marker,wear,original,connected){
+ const key=owner(cfg,guest),items=locker(cfg,key).items;
+ const [top,foot]=marker?.split('/')||[];
+ const label=(token,kind)=>items.find(v=>v.kind===kind&&v.id+'@'+v.version===token)?.name||
+   (token==='body'?'原装':token==='-1'?'赤脚':names[Number(token)])||(kind==='shoe'?'原来的鞋子':'原来的衣服');
+ const actual=marker==='avatar'?'当前穿着 · 原装':top&&foot?
+   (connected?'正在穿':'上次穿着')+' · '+label(top,'outfit')+'  /  '+label(foot,'shoe'):
+   wear?'正在确认穿着':'等待生活日程连接';
+ const look=effectiveLook(selections(cfg,key),wear);
+ const pending=[look.outfit,look.shoe].filter(v=>v&&wornStatus(v,true,marker??null,wear).startsWith('待载入')).map(v=>v.name);
+ if(original&&marker!=='avatar')pending.push('原装');
+ return actual+(pending.length?' · 待载入 / 等待重试 · '+pending.join('、'):'');
+}
 export function effectiveLook(look,wear){
  if(!look)return {};
  return {outfit:wear?.shoe===-1&&wear?.outfit===10?undefined:look.outfit,shoe:wear?.shoe===-1?undefined:look.shoe};

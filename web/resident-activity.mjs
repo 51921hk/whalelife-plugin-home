@@ -60,7 +60,7 @@ export function seatTarget(objects,id,televisionId){
 }
 export function activityTarget(life,objects){
  const garden=gardenKind(life.activityKind)?life.activityKind:life.customId?null:/露台.*(?:长凳|休息|坐)|庭院长凳/.test(life.activity)?'terrace':/(?:庭院|院子).*(?:散步|走走|溜达)/.test(life.activity)?'garden':null;
- if(garden&&!life.movedDuringActivity&&life.sleep!=='asleep')return {...gardenTarget(garden,life.activity,life.bedroom==='guest'),activityToken:life.activityToken};
+ if(garden&&!life.movedDuringActivity&&life.sleep!=='asleep')return {...gardenTarget(garden,life.activity,life.bedroom==='guest'),...(life.motionId?{motionId:life.motionId}:{}),activityToken:life.activityToken};
  const habit=life.activityKind||(/照镜子|对镜|整理头发|整理仪容/.test(life.activity)?'groom':null);
  if(!life.movedDuringActivity&&life.sleep!=='asleep'&&Object.hasOwn(habitNames,habit)){
   const target=habitTarget(habit,life.activity,objects,life.activityToken);
@@ -120,5 +120,5 @@ export function activityTarget(life,objects){
   {id:desk.id,x:desk.x,z:desk.z,y:desk.y+.033,d:Math.min(desk.d,desk.w)}:null;
  const watchTV=life.activityKind==='tv'&&!lastMove;
  const mode=sofaMode({kind,label,handset,watchTV,sofaMode:life.sofaMode});
- return {keyboard,...(mode?{sofaMode:mode}:{}),waitMeal:kind==='meal'&&(life.waitMeal??(!life.customId&&label==='坐在餐桌旁等开饭')),watchTV,handset,activityToken:life.activityToken,x:point.x,z:point.z,room,pose,yaw,support,worktop:kind==='cook'&&point.id?workSurface(point,objects):null,sleeping:life.sleep==='asleep'||life.activityKind==='nap'||!life.customId&&/午睡|睡觉/.test(label),lookAt:!support&&point.id?{x:point.x,z:point.z}:null,kind,label,place:kind==='bed'&&room==='guest'?'客房':placeName[kind]||rooms.find(r=>r.id===room).name};
+ return {keyboard,...(mode?{sofaMode:mode}:{}),waitMeal:kind==='meal'&&(life.waitMeal??(!life.customId&&label==='坐在餐桌旁等开饭')),watchTV,handset,...(life.motionId?{motionId:life.motionId}:{}),activityToken:life.activityToken,x:point.x,z:point.z,room,pose,yaw,support,worktop:kind==='cook'&&point.id?workSurface(point,objects):null,sleeping:life.sleep==='asleep'||life.activityKind==='nap'||!life.customId&&/午睡|睡觉/.test(label),lookAt:!support&&point.id?{x:point.x,z:point.z}:null,kind,label,place:kind==='bed'&&room==='guest'?'客房':placeName[kind]||rooms.find(r=>r.id===room).name};
 }

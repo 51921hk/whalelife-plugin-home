@@ -1,5 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {profiles,applyProfile,hours,catalog,periods,templates,targets,tempos,validate,limits,reset,optionsFor} from './routine-config.mjs';
+import {motionCategory,profiles,applyProfile,hours,catalog,periods,templates,targets,tempos,validate,limits,reset,optionsFor} from './routine-config.mjs';
+import {clientId} from './home-runtime.mjs';
 const el=id=>document.getElementById(id);
 const make=(tag,text='',cls='')=>{
  const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;
@@ -15,6 +16,19 @@ async function json(url,data){
  return value;
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// One form opening is one intent. Retrying the same draft must keep its ID
+// even if the agenda version advanced while the browser waited for a reply.
+export function newAgendaAdd(){
+ const attempts=new Map();
+ let day;
+ return (draft,who='primary')=>{
+  day??=draft.date;
+  if(day!==draft.date)throw Error('日期已变更，请重新打开日程后添加。');
+  const key=JSON.stringify([who,draft.customId,draft.kind,draft.title,draft.at,draft.video]);
+  if(!attempts.has(key))attempts.set(key,clientId());
+  return {...draft,requestId:attempts.get(key)};
+ };
+}
 // Rebase only local changes onto the latest document. Resolve concurrent changes
 // to a single property conservatively, including deleted custom activities.
 export function rebaseSettings(base,mine,latest){
@@ -47,7 +61,7 @@ export function rebaseSettings(base,mine,latest){
  for(const id of new Set([...Object.keys(before),...Object.keys(local),...Object.keys(current)])){
   const title=(current[id]||local[id]||before[id]).title;
   if(before[id]&&local[id]&&current[id]){
-   for(const key of Object.keys(before[id]))leaf(next[id],key,before[id][key],local[id][key],current[id][key],title);
+   for(const key of new Set([...Object.keys(before[id]),...Object.keys(local[id]),...Object.keys(current[id])]))leaf(next[id],key,before[id][key],local[id][key],current[id][key],title);
   }else leaf(next,id,before[id],local[id],current[id],title);
  }
  doc.custom=Object.values(next);
@@ -55,7 +69,7 @@ export function rebaseSettings(base,mine,latest){
 }
 export function routinePanel(house){
  const dialog=el('rhythm'),note=el('rh-note'),custom=el('rh-custom'),insert=el('rh-insert');
- let doc,saved,labels,scope='all',group=0,editing,adding,busy=false,dirty=false;
+ let doc,saved,labels,scope='all',group=0,editing,adding,addRequest,busy=false,dirty=false;
  const options=()=>doc[scope]||doc.all;
  const mark=()=>{dirty=true;note.textContent='有修改尚未保存'};
  const change=()=>{
@@ -138,7 +152,11 @@ export function routinePanel(house){
   if(dialog.open||busy)return;
   note.textContent='';group=0;scope='all';busy=true;
   try{
-   adopt(await json('life/rhythm'));dialog.showModal();
+   const snapshot=await json('life/rhythm');
+   if(!el('life-dialog').open)return;
+   adopt(snapshot);dialog.showModal();
+   // Each visit starts with shared preferences, even after browsing the activity list.
+   dialog.querySelector('.rh-body').scrollTop=0;
    clearInterval(refreshTimer);refreshTimer=setInterval(refresh,2200);
   }
   catch(e){el('agenda-note').textContent=e.message}
@@ -224,34 +242,76 @@ export function routinePanel(house){
   el('rh-tip').textContent=[
    '散步途经 2–4 个可达点。室内走走和整理归置至少启用一项。',
    '频率是原有权重的倍数，1 为原值。停用后不再自动抽取，手动安排仍然保留。',
-   '短暂出门按自主作息低频触发，每人每天最多自动出门一次，可从今日足迹提前叫回。',
+   '短暂出门会沿街散步，每人每天最多自动出门一次。今日足迹可手动安排或提前叫回。',
    '活动复用已有动作。共用活动的修改会作用于全部住户。'
   ][group];
  }
- function edit(a){
+ let clips=[],clipRequest=0;
+ const clip=el('rc-motion'),tip=el('rc-tip');
+ function showClips(id){
+  const category=motionCategory(el('rc-kind').value);
+  clip.replaceChildren(new Option('使用模板默认动作',''));
+  const matches=clips.filter(o=>o.category===category);
+  for(const m of matches)clip.add(new Option(m.name+(m.loop?' · 循环':' · 单次'),m.id));
+  clip.disabled=!matches.length;
+  if(id&&matches.some(o=>o.id===id))clip.value=id;
+  tip.textContent=!category?'仅窗边站立、沙发和露台长凳支持本地动作。':
+   id&&!clip.value?'动作已移除或姿态不符，将使用模板默认动作。':
+   matches.length?'到达并站稳或落座后播放，单次结束恢复默认姿态。':
+    '到设置 → 自定义动作添加'+(category==='standing'?'站立互动':'休闲坐姿')+'动作。';
+ }
+ el('rc-kind').onchange=()=>showClips(clip.value);
+ function edit(a,preset){
   editing=a;
-  el('rc-title').textContent=a?'编辑活动':'新增活动';el('rc-name').value=a?.title||'';
-  el('rc-note').value=a?.note||'';el('rc-kind').value=a?.kind||'sofa';el('rc-who').value=a?.scope||scope;
+  el('rc-title').textContent=a?'编辑活动':preset?'用动作创建活动':'新增活动';
+  el('rc-name').value=a?.title||preset?.motion.name.replace(/[<>]/g,'').trim()||'';
+  el('rc-note').value=a?.note||'';
+  const kind=el('rc-kind');
+  for(const option of kind.options){
+   option.hidden=option.disabled=!!preset&&motionCategory(option.value)!==preset.motion.category;
+  }
+  kind.value=a?.kind||preset?.kind||'sofa';el('rc-who').value=a?.scope||preset?.who||scope;
+  el('rc-save-today').hidden=a?.enabled===false;
   el('rc-min').value=(a?.min||480)/60;el('rc-max').value=(a?.max||900)/60;
   el('rc-weight').value=a?.weight||1;el('rc-status').textContent='';
   for(const x of el('rc-hours').querySelectorAll('input'))x.checked=!a||a.periods.includes(x.value);
+  const stamp=++clipRequest;
+  if(preset){
+   clips=preset.items;showClips(preset.motion.id);
+   tip.textContent=preset.motion.category==='standing'?'已匹配窗边站立。确认住户后保存活动。':'已匹配坐姿。可在沙发和露台长凳之间切换。';
+   custom.showModal();return;
+  }
+  clips=[];showClips();tip.textContent='正在读取本地动作…';
+  if(a?.motionId)clip.add(new Option('保留原动作',a.motionId,true,true));
   custom.showModal();
+  json('motions').then(v=>{
+   if(stamp!==clipRequest||!custom.open)return;
+   clips=v.items;showClips(a?.motionId);
+  }).catch(()=>{if(stamp===clipRequest)tip.textContent='动作库暂时不可用。请重新打开活动编辑器以重试。'});
+
  }
  el('rc-form').onsubmit=async e=>{
   e.preventDefault();if(busy)return;
+  const arrange=e.submitter===el('rc-save-today');
   const value=id=>el('rc-'+id).value.trim();
-  const a={id:editing?.id||'c-'+crypto.randomUUID(),title:value('name'),note:value('note'),kind:value('kind'),scope:value('who'),
+  const a={id:editing?.id||'c-'+clientId(),title:value('name'),note:value('note'),kind:value('kind'),...(value('motion')?{motionId:value('motion')}:{}),scope:value('who'),
    min:+value('min')*60,max:+value('max')*60,weight:+value('weight'),enabled:editing?.enabled??true,
    periods:[...el('rc-hours').querySelectorAll('input:checked')].map(x=>x.value)};
   const old=doc.custom;
   doc.custom=editing?old.map(x=>x.id===a.id?a:x):[...old,a];
-  if(await commit(el('rc-status'))){
+  el('rc-form').inert=true;
+  const ok=await commit(el('rc-status'));
+  el('rc-form').inert=false;
+  if(ok){
    group=3;if(a.scope!=='all'&&scope!=='all')scope=a.scope;render();custom.close();
+   note.textContent='已保存「'+a.title+'」';
+   if(arrange&&a.enabled&&dialog.open)await schedule(a);
   }else doc.custom=old;
  };
  async function schedule(e){
   if(dirty&&!await commit())return;
-  adding=e;el('ri-name').textContent=e.title+'　·　'+e.periods.map(k=>periods[k]).join(' / ');
+  adding=e;addRequest=newAgendaAdd();
+  el('ri-name').textContent=e.title+'　·　'+e.periods.map(k=>periods[k]).join(' / ');
   const who=el('ri-who');who.replaceChildren();
   for(const id of targets.slice(1))if(optionsFor(doc,id).custom.some(x=>x.id===e.id))who.add(new Option(labels[id],id));
   if(scope!=='all')who.value=scope;
@@ -259,12 +319,13 @@ export function routinePanel(house){
  }
  el('ri-form').onsubmit=async e=>{
   e.preventDefault();if(busy)return;busy=true;
+  el('ri-form').inert=true;el('ri-status').textContent='正在加入日程…';
   try{
    const who=el('ri-who').value,url=who==='primary'?'life/agenda':'guest-agenda';
    const book=await json(url);
-   await json(url,{op:'add',date:book.date,editVersion:book.editVersion,at:el('ri-time').value,title:adding.title,kind:adding.kind,customId:adding.id});
+   await json(url,addRequest({op:'add',date:book.date,editVersion:book.editVersion,at:el('ri-time').value,title:adding.title,kind:adding.kind,customId:adding.id},who));
    document.dispatchEvent(new Event('home:rhythm'));insert.close();note.textContent='已加入'+labels[who]+'的今日日程';
-  }catch(err){el('ri-status').textContent=err.message}finally{busy=false}
+  }catch(err){el('ri-status').textContent=err.message}finally{busy=false;el('ri-form').inert=false}
  };
  for(const [k,v] of Object.entries(templates))el('rc-kind').add(new Option(v,k));
  for(const [k,v] of Object.entries(periods)){
@@ -287,6 +348,31 @@ export function routinePanel(house){
  el('rh-plus').onclick=()=>edit();
  el('rh-exit').onclick=close;dialog.oncancel=close;
  el('rc-back').onclick=()=>custom.close();el('ri-back').onclick=()=>insert.close();
+ custom.oncancel=insert.oncancel=e=>{if(busy)e.preventDefault()};
  el('life-rhythm').onclick=open;
+ // A request from the motion library opens an unsaved draft only. Resolve
+ // names, supported templates and categories from the local library itself.
+ const url=new URL(location.href),id=url.searchParams.get('activityMotion');
+ if(id!==null){
+  const who=url.searchParams.get('activityWho')==='companion'?'companion':'primary';
+  url.searchParams.delete('activityMotion');url.searchParams.delete('activityWho');
+  history.replaceState(history.state,'',url);
+  if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)){
+   window.addEventListener('home:ready',async()=>{
+    el('life-open').click();
+    await open();
+    if(!dialog.open)return;
+    group=3;render();note.textContent='正在读取所选动作…';
+    try{
+     const {items}=await json('motions');
+     if(!dialog.open||custom.open||insert.open||dirty||busy)return;
+     const motion=items.find(m=>m.id===id);
+     const kind=motion&&Object.keys(templates).find(k=>motionCategory(k)===motion.category&&motion.category);
+     if(!kind)throw Error('动作已移除或不可用，请在设置中重新选择。');
+     note.textContent='';edit(null,{items,motion,kind,who});
+    }catch(e){note.textContent=e.message}
+   },{once:true});
+  }
+ }
  window.addEventListener('home:suspend',()=>{conflict.close();insert.close();custom.close();dialog.close()});
 }

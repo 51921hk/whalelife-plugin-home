@@ -21,8 +21,10 @@ import {navigator} from './resident-nav.mjs';
 import {gardenKind,gardenTarget,gardenRoute,groundPose} from './garden-life.mjs';
 import {strollPath} from './resident-stroll.mjs';
 const continuing=Symbol('current walk');
+import {streetName} from './street-map.mjs';
 function walking(target,wear,keys,t,effort=1){
  const p={...target,...stride(keys,t),motion:'walk',support:null,wear,age:t};
+ if(target.outing){p.room=streetName(p)?'street':'garden';p.place=''}
  if(target.kind==='stroll')p.room=roomAt(p.x,p.z)||target.room;
  p.pace*=effort;p.vx*=effort;p.vz*=effort;p.angular*=effort;p.effort*=effort;
  p[continuing]={keys,t};return p;
@@ -158,9 +160,11 @@ export function follow(trip,t){
   if(leg.passes){
    for(let i=leg.passes.length-1;i>=0;i--){
     const pass=leg.passes[i];
-    duration-=pass.duration;
+    const added=pass.duration-(pass.skip||0);
+    duration-=added;
     if(elapsed<pass.at)continue;
-    if(elapsed>=pass.at+pass.duration){elapsed-=pass.duration;continue}
+    if(elapsed>=pass.at+pass.duration){elapsed-=added;continue}
+    if(pass.skip)return walking(target,wear,pass.keys,elapsed-pass.at);
     if(pass.keys||!leave||pass.at>=leave.seconds)return passageSample(pass,elapsed-pass.at,wear);
     elapsed=pass.at;
    }
@@ -274,6 +278,7 @@ export function resident(update){
   }catch{}
  }
  function relocate(local=intent){
+  if(local?.outing&&local.ticket)return;
   if(!objects||!local&&!life)return;
   const t=now(),here=sample();
   if(local?.type==='hold'){if(trip?.layout!==layoutKey)pauseHere(here);return}
@@ -307,6 +312,7 @@ export function resident(update){
   }
   if(dest.kind==='shoes'&&plan)dest.wearPlan=plan;
   if(neighbors)dest=neighbors.target(dest,presence,objects,local);
+  if(local?.type==='watch'&&(!dest.support||!dest.watchTV||dest.blocked||dest.noSeat))return false;
   if(local?.seatId&&dest.support?.id!==local.seatId)return false;
   if(local?.type==='wear'&&dest.kind!=='wardrobe')return false;
   let want=desired(presence,dest);
@@ -335,6 +341,7 @@ export function resident(update){
     }
     if(neighbors&&(!legs.length||legs.at(-1)?.target.blocked))legs=itinerary(start,dest,objects,cabs,want,speed,autoIndoor,null,1,gait);
     const finalLeg=legs.at(-1);
+    if(local?.type==='watch'&&(!finalLeg?.target.watchTV||legs.some(l=>l.target.blocked)))return false;
     if(local?.seatId&&(!finalLeg||legs.some(l=>l.target.blocked)||finalLeg.target.support?.id!==local.seatId||finalLeg.target.pose!=='sit'))return false;
     if(local?.type==='wear'&&(!finalLeg||finalLeg.target.blocked||finalLeg.target.kind!=='wardrobe'||
        finalLeg.next[local.shelf===2?'shoe':'outfit']!==local.item||!stageDressing(finalLeg,local.claim,local.item)))return false;
@@ -586,7 +593,12 @@ export function resident(update){
   if(intent?.type!=='watch')return;
   until=0;releaseLocal();advance();update();void requestPulse();
  },
- mediaAvailable(group,films){socialOK=group;shelfOK=films},joinTV(){if(intent?.outing||editing||media.read().state!=='playing'||!features.televisions.includes(tvId)||!available().includes('tv'))return false;document.dispatchEvent(new Event('home:manual-control'));intent={type:'watch'};relocate();update();return true},agenda:()=>hasPlanner?agenda.book():null,media:()=>media.read(),available,
+ mediaAvailable(group,films){socialOK=group;shelfOK=films},joinTV(){if(intent?.outing||editing||media.read().state!=='playing'||!features.televisions.includes(tvId)||!available().includes('tv'))return false;
+   const before=intent;
+   intent={type:'watch'};
+   if(relocate()===false){intent=before;return false}
+   document.dispatchEvent(new Event('home:manual-control'));update();return true
+  },agenda:()=>hasPlanner?agenda.book():null,media:()=>media.read(),available,
   async change(command){await agenda.send(command,driverSignal.signal);await requestPulse();applyDecision();update()},
   television(tv){tvId=tv?.id||'';media.room(tv);if(hasPlanner)applyDecision()},go:room=>command(gardenKind(room)?{type:'go',room:'foyer',activity:room}:{type:'go',room}),sitSofa:()=>command({type:'go',room:'living',activity:'sofa'}),dine:()=>command({type:'go',room:'dining',activity:'meal'}),wear:(shelf,item,claim)=>command({type:'wear',shelf,item,claim}),
   edit(value){editing=value;interrupt()},
@@ -599,12 +611,14 @@ export function resident(update){
  }};
 }
 
-export function drawResidentOnPlan(host,p,guest=false){
+export function drawResidentOnPlan(host,p,guest=false,locating=false){
  const marker=guest?'guest-marker':'resident-marker';
  const svg=host.querySelector('svg');if(!svg)return;
  let g=svg.querySelector('.'+marker);
  const point=planPoint(p);
- if(!point||point.z>12.54){g?.remove();return}
+ // A deliberate phone close-up may be centred outside the floor plan.
+ const outside=point&&(point.z>12.54||point.z<-.18||point.x<-.18||point.x>19.98||streetName(point));
+ if(!point||outside&&!locating){g?.remove();return}
  if(!g){
   const ns='http://www.w3.org/2000/svg';g=document.createElementNS(ns,'g');g.setAttribute('class',marker);g.setAttribute('pointer-events','none');
   const dot=document.createElementNS(ns,'circle');dot.setAttribute('r','.18');dot.setAttribute('fill',guest?'#ad574d':'#327d88');dot.setAttribute('stroke','#fff4d9');dot.setAttribute('stroke-width','.055');g.append(dot);

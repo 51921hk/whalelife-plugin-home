@@ -344,7 +344,11 @@ export function furnitureRoutes(ctx:Context,changed:Changed){
    if(room&&tv){
     const item=state.items.find(i=>i.id===tv.id),asset=state.assets.find(a=>a.id===item?.assetId);
     if(!item||!asset||!isTelevision(item,asset)){room.tv=null;roomChanged=true}
-    else if(tv.video!==(item.video||"")){tv.video=item.video||"";tv.startedAt=Date.now();roomChanged=true}
+    // A TV browsing from standby intentionally has no live source even if
+    // the furniture remembers its last programme.
+    else if(input.type==="set-video"&&input.id===tv.id&&tv.video!==item.video){
+     tv.video=item.video||"";tv.startedAt=Date.now();roomChanged=true;
+    }
     if(roomChanged)room.revision++;
    }
    state.revision++;signal.throwIfAborted();await ctx.config.save(file,state);changed("furniture",state.revision);

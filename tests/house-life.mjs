@@ -67,8 +67,8 @@ test('Notes can be quoted, acknowledged and cleared. Only exact DM and group/mem
  b.board({op:'clear',revision:b.board({op:'notes'},midday).notesRevision},midday);assert.equal(b.board({op:'notes'},midday).notes.length,0);
 });
 import {follow} from '../web/resident.mjs';
-async function lab(t,room={revision:2,assets:[],items:[]}){
- t.mock.timers.enable({apis:['Date'],now:midday});
+async function lab(t,room={revision:2,assets:[],items:[]},now=midday){
+ t.mock.timers.enable({apis:['Date'],now});
  let tools={},handlers={},peer;const received=[];
  const cfg=defaults(),data=config(),cancel=new AbortController();
  const ctx={config:data,logger:{warn:assert.fail},effect(){},signal:cancel.signal,
@@ -130,7 +130,7 @@ for(const [index,early] of [[0,false],[1,true]])test('Foyer legs survive closing
  const out=await tool({op:'activity',activity:'outing'});assert(out.ok,out.reason);await leave();
  const shoes=await until(x=>x.kind==='shoes',index);assert.equal(shoes.roomId,'foyer');
  const away=await until(x=>x.outing,index);
- assert.equal(away.motion,'away');assert(away.endsAt-Date.now()>=1500000);
+ assert.equal(away.motion,'walk');assert.ok(away.position);assert(away.endsAt-Date.now()>=1500000);
  assert.equal((await tool({op:'move',room:'guest'})).ok,false);
  if(early)assert((await tool({op:'recall'})).ok);
  else await get(away.endsAt-Date.now()+1000);
@@ -142,6 +142,59 @@ for(const [index,early] of [[0,false],[1,true]])test('Foyer legs survive closing
  const events=index?(await peer({name:'home_today',args:{op:'today'},identity:{channel:'web'}},Date.now()+1000)).events:(await history()).events;
  assert.equal(events.filter(e=>e.type==='departure').length,1);
  assert.equal(events.filter(e=>e.type==='return').length,1);
+});
+const oneMinute=cfg=>Object.assign(cfg.items.outing,{min:60,max:60});
+const outing=resident=>({op:'activity',activity:'outing',resident});
+const companionToday=peer=>peer({name:'home_today',args:{op:'today'},identity:{channel:'web'}},Date.now()+1000);
+test('05 · both one-minute departures at 22:56:45 include the queue, return walk and shoe change before bedtime',async t=>{
+ const {run,leave,get,cfg,history,peer}=await lab(t,undefined,midday+((10*60+56)*60+45)*1000);
+ oneMinute(cfg);
+ const bedtime=Date.now()+195000;
+ for(const who of ['primary','companion']){
+  const r=await run(outing(who));assert(r.ok,r.reason);
+ }
+ await leave();
+ const eta=[],street=[false,false];
+ while(Date.now()<bedtime){
+  const pair=await get(1500);
+  for(const [i,v] of pair.entries()){
+   if(v.outing)eta[i]??=v.outing.expectedReturn;
+   if(v.roomId==='street')street[i]=true;
+   assert(!v.outing||v.outing.expectedReturn<bedtime);
+  }
+ }
+ assert.deepEqual(street,[true,true]);
+ for(const [i,day] of [await history(),await companionToday(peer)].entries()){
+  const returned=day.events.find(e=>e.type==='return');
+  assert(returned&&returned.at<=eta[i]&&eta[i]<bedtime,JSON.stringify({i,returned,eta}));
+  assert.match(returned.text,/点心|食材|遇到/);
+ }
+});
+test('05 · a short outing is declined when even the nearest turn and return would pass bedtime',async t=>{
+ const {run,cfg}=await lab(t,undefined,midday+(11*3600-45)*1000);oneMinute(cfg);
+ const r=await run(outing('primary'));assert(!r.ok);assert.match(r.reason,/就寝/);
+});
+test('05 · queue release rechecks the current bedtime before starting a new departure',async t=>{
+ const {run,cfg,leave,get,until,peer}=await lab(t,undefined,midday+(10*3600-105)*1000);oneMinute(cfg);
+ for(const who of ['primary','companion'])assert((await run(outing(who))).ok);
+ await leave();await until(v=>v.outing);
+ cfg.profile='early'; // bedtime advances from 23:00 to 22:00 while queued
+ for(let k=0;k<110;k++)assert(!(await get(1000))[1].outing);
+ const {events}=await companionToday(peer);
+ assert(!events.some(e=>e.type==='departure'));
+ assert(events.some(e=>/取消出门.*就寝/.test(e.text)),JSON.stringify(events));
+});
+for(const onStreet of [false,true])test('06 · recall '+(onStreet?'before the first street stop':'on the doorstep')+' never earns a destination souvenir',async t=>{
+ const {run,leave,until,get,history}=await lab(t);
+ assert((await run(outing('primary'))).ok);
+ await leave();
+ const at=await until(v=>v.outing&&(!onStreet||v.roomId==='street'));
+ if(!onStreet)assert.equal(at.position.z,12.83);
+ assert((await run({op:'recall'})).ok);
+ await until(v=>v.kind==='shoes'&&!v.outing);await get(11000);
+ const rows=(await history()).events.filter(e=>e.type==='return');
+ assert.equal(rows.length,1);
+ for(const e of rows){assert.match(e.text,/提前折返/);assert.doesNotMatch(e.text,/点心|食材|遇到/)}
 });
 test('Sleep boundary forces a return through the entrance. No new outings during sleep',async t=>{
  const {run,get,leave,until,enter}=await lab(t);
@@ -250,4 +303,120 @@ test('09 · Weather POST publishes immediately in order without advancing activi
   assert.equal(snapshot.startedAt,origin);assert.equal(Date.now(),midday);
   assert((await get()).every(v=>v.weather===value));
  }
+});
+test('Street · concurrent outings use the shoe rack in turn, circle four streets and come home',async t=>{
+ const {run,get,leave,history,peer}=await lab(t);
+ for(const resident of ['primary','companion']){
+  const r=await run({op:'activity',activity:'outing',resident});assert(r.ok,r.reason);
+ }
+ await leave();
+ const roads=[new Set(),new Set()],back=[false,false],departed=[],seenShoes=[false,false];
+ let min=Infinity,last;
+ for(let tick=0;tick<2050&&!back.every(Boolean);tick++){
+  const pair=await get(1500);
+  const [a,b]=pair.map(v=>v.position);
+  assert(a&&b,'neither resident vanishes');
+  min=Math.min(min,Math.hypot(a.x-b.x,a.z-b.z));
+  for(const [i,v] of pair.entries()){
+   if(v.outing){
+    departed[i]??=v.startedAt;
+    assert.equal(v.startedAt,departed[i]);
+    if(v.roomId==='street')roads[i].add(v.room);
+    const p=last?.[i]?.position,q=v.position;
+    if(p)assert(Math.hypot(p.x-q.x,p.z-q.z)<1.32,'no teleport to a waypoint');
+   }
+   if(departed[i]&&v.kind==='shoes')seenShoes[i]=true;
+   if(seenShoes[i]&&v.kind!=='shoes')back[i]=true;
+  }
+  last=pair;
+ }
+ assert(min>=.56,'swept distance '+min);
+ for(const [i,row] of roads.entries()){
+  assert.equal(row.size,4,JSON.stringify([i,[...row],last]));
+  assert(back[i],JSON.stringify(last));
+  const result=i?await peer({name:'home_today',args:{op:'today'},identity:{channel:'web'}},Date.now()+1000):await history();
+  for(const k of ['departure','return'])assert.equal(result.events.filter(e=>e.type===k).length,1);
+ }
+});
+test('Street · mid-walk peer recall returns from actual coordinates, restores after closing',async t=>{
+ const {run,leave,get,until,enter,api}=await lab(t);
+ assert((await run({op:'activity',activity:'outing',resident:'companion'})).ok);
+ await leave();
+ const before=await until(v=>v.room==='西街人行道'&&v.motion==='walk',1);
+ const command=await run({op:'recall',resident:'companion'});assert(command.ok,command.reason);
+ const frame=await enter();
+ const trip=frame.tickets[1];assert.equal(trip.phase,'arriving');
+ const start=follow({legs:trip.legs,began:0},trip.elapsed);
+ assert(Math.hypot(start.x-before.position.x,start.z-before.position.z)<.002);
+ await api.command({op:'leave',owner:frame.owner,seq:4,id:'page'});
+ const returned=await until(v=>v.kind==='shoes',1);
+ assert.equal(returned.roomId,'foyer');
+});
+
+test('home_now rejects seven private/group identity and revocation cases on each host, including a signed paired receiver',async t=>{
+ const {handlers,peer,run}=await lab(t);
+ const pair={role:'receiver',key:randomBytes(32).toString('hex'),persona:'paired'};
+ let serve,tool;
+ await applyReceiver({config:{read:async()=>pair},sessions:{current:async()=>session.id},
+  tools:{registerTransient:d=>{if(d.name==='home_now')tool=d}},web:{api:(_,h)=>serve=h}});
+ const post=async(handler,data)=>{
+  const req=Object.assign(Readable.from([JSON.stringify(data)]),{method:'POST',headers:{'content-type':'application/json'}});
+  let result;
+  await handler(req,{writeHead:code=>assert.equal(code,200),end:x=>result=JSON.parse(x)},{});
+  return result;
+ };
+ const send=async data=>unpack(pair.key,'response',await post(serve,sign(pair.key,'request',{persona:pair.persona,...data}))).data;
+ const presence=()=>{
+  t.mock.timers.tick(1);
+  return send({op:'presence',snapshot:{residentId:'companion',description:'在客房',room:'客房',weather:'snow',position:{x:15,z:8},
+   startedAt:Date.now(),updatedAt:Date.now()}});
+ };
+ const dm={channel:'qq',sender:'70001',peer:'direct:70001'},group={channel:'qqgroup',sender:'70001',peer:'76001'};
+ const denied=v=>{
+  assert.equal(v.available,false);
+  for(const name of ['room','position','outfit','residentId','weather','localTime','previous'])assert(!Object.hasOwn(v,name));
+  assert.doesNotMatch(v.text,/客房|客厅|平面图/);
+ };
+ const queryPeer=async(identity,late=false)=>{
+  const answer=tool.run({},{...session,personaId:pair.persona,...identity});
+  await new Promise(resolve=>setImmediate(resolve));
+  const {request}=await presence();
+  if(request){
+   assert.equal(request.request.name,'home_now');
+   const result=await peer(request.request,request.deadline);
+   if(late){assert.equal(result.ok,true);t.mock.timers.tick(14001)}
+   await send({op:'daily-result',id:request.id,result});
+  }
+  return (await answer).content;
+ };
+ const verify=async(identity,open=false)=>{
+  const local=await run({},{...session,...identity},'home_now'),remote=await queryPeer(identity);
+  if(open){
+   assert.equal(local.available,true);assert.equal(remote.available,true);
+   assert.equal(local.residentId,'primary');assert.equal(remote.residentId,'companion');
+  }else{denied(local);denied(remote)}
+ };
+ await presence();
+ await verify(dm);await verify(group);await verify({...group,sender:''});
+ const saved=await post(handlers.journal,{op:'access',revision:0,dm:[dm.sender],groups:[group.peer+':'+group.sender]});
+ await verify(dm,true);await verify(group,true);await verify({...dm,peer:'group:'+group.peer},true);
+ await verify({...group,sender:'70002'});await verify({...group,peer:'76002'});
+ denied(await queryPeer(dm,true));
+ await post(handlers.journal,{op:'access',revision:saved.accessRevision,dm:[],groups:[]});
+ await verify(dm);await verify(group);
+});
+
+test('街区出门 · 玄关换鞋途中收到叫回，先完成当前门口步段再原路折返',async t=>{
+ const {run,leave,get,history,enter}=await lab(t);
+ const accepted=await run(outing('primary'));assert(accepted.ok);
+ await leave();await get(1500);
+ assert.equal((await enter()).tickets[0].phase,'leaving');
+ const recall=await run({op:'recall'});assert(recall.ok);assert.match(recall.status,/立即折返/);
+ for(let j=0;j<88;j++){
+  const v=(await get(1500))[0];assert.notEqual(v.roomId,'street');
+  if((await history()).events.some(e=>e.type==='return'))break;
+ }
+ const rows=(await history()).events;
+ assert.equal(rows.filter(e=>e.type==='departure').length,0);
+ assert.match(rows.find(e=>e.type==='return')?.text||'',/提前折返/);
 });

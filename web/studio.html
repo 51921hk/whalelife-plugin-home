@@ -22,7 +22,8 @@
  <link rel="modulepreload" href="./furniture.mjs">
  <link rel="modulepreload" href="./resident.mjs">
  <link rel="icon" href="data:,">
- <title>家 · WhaleLife 家</title><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./model-panel.css"><link rel="stylesheet" href="./fitting-room.css"><link rel="stylesheet" href="./liquid.css"><link rel="stylesheet" href="./journal.css"><link rel="stylesheet" href="./weather.css"><link rel="stylesheet" href="./dialogue.css"><link rel="stylesheet" href="./first-person.css">
+ <title>家 · WhaleLife 家</title><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./model-panel.css"><link rel="stylesheet" href="./fitting-room.css"><link rel="stylesheet" href="./liquid.css"><link rel="stylesheet" href="./journal.css"><link rel="stylesheet" href="./weather.css"><link rel="stylesheet" href="./dialogue.css"><link rel="stylesheet" href="./drink-panel.css"><link rel="stylesheet" href="./first-person.css">
+ <link rel="stylesheet" href="./home-ui.css">
 </head>
 <body class="studio-shell">
 <div id="home-curtain">
@@ -42,15 +43,49 @@
 </div>
 <header class="head">
  <div class="brand glass"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><g stroke="#557870" stroke-width="1.2" stroke-linejoin="round"><path fill="#b6d0c6" d="M20 26Q2 26 3 6Q16 7 20 22Q26 6 37 4Q37 21 20 26Z"/><path fill="#92b6aa" d="M19 25Q7 19 7 32Q15 34 20 27Q26 34 33 29Q31 21 20 25Z"/><path fill="none" d="M5 8L19 24L12 14M35 7L21 24L28 13"/></g></svg><span class="brand-title">家</span><span class="brand-sub">WhaleLife</span></div>
- <div class="actions glass"><span id="status" role="status">连接中</span><button type="button" id="residents-open" aria-haspopup="dialog">住户</button><button type="button" id="journal-open" aria-haspopup="dialog" title="足迹与留言" aria-label="足迹与留言"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h13a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2zM15 21v-6h6M8 8h9M8 12h5"/></svg><span>足迹与留言</span></button><button type="button" id="life-open" aria-haspopup="dialog">生活日程</button><a id="settings" title="设置" href="./preferences">设置</a><a id="pop" title="新窗口" href="./studio" target="_blank" rel="noopener">新窗口</a></div>
+ <button id="home-tools" type="button" class="glass" aria-expanded="true" aria-controls="room-toolbar camera furniture-toggle location resident-status" aria-label="收起工具">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7"/><path class="tool-plus" d="M17.5 14v7"/></svg>
+  <span>收起工具</span>
+ </button>
+ <div class="actions glass"><span id="status" role="status">连接中</span>
+  <button type="button" id="residents-open" aria-haspopup="dialog">住户</button>
+  <button type="button" id="journal-open" aria-haspopup="dialog" title="足迹与留言" aria-label="足迹与留言" aria-describedby="journal-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h13a2 2 0 012 2v10l-6 6H6a2 2 0 01-2-2V5a2 2 0 012-2zM15 21v-6h6M8 8h9M8 12h5"/></svg><span class="more-copy">足迹与留言<small class="more-note" id="journal-note">查看今日足迹，写便签</small></span></button>
+  <button type="button" id="life-open" aria-haspopup="dialog">生活日程</button>
+  <a id="settings" title="设置" href="./preferences" aria-label="设置" aria-describedby="settings-note"><span class="more-icon" aria-hidden="true"></span><span class="more-copy">设置<small class="more-note" id="settings-note">住户造型、动作与连接权限</small></span></a>
+  <a id="pop" title="新窗口" href="./studio" target="_blank" rel="noopener" aria-label="新窗口" aria-describedby="pop-note"><span class="more-icon" aria-hidden="true"></span><span class="more-copy">新窗口<small class="more-note" id="pop-note">在独立窗口打开当前视图</small></span></a>
+  <button id="home-more" type="button" aria-expanded="false" aria-controls="home-more-panel">更多<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+  <div id="home-more-panel" role="group" aria-label="更多功能">
+   <div class="more-sync" id="more-sync"><span>房屋数据</span></div>
+  </div>
+ </div>
 </header>
 <main class="viewer"><section class="viewport" tabindex="-1" aria-label="全屋预览">
- <div class="toolbar glass">
-  <div class="views" role="group" aria-label="视图"><button id="view3d" aria-pressed="true">立体</button><button id="view2d" aria-pressed="false">平面</button><button id="view-first" type="button" aria-pressed="false" title="第一视角行走" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12S5.5 5 12 5s10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>第一视角</button></div>
+ <div id="locate-bar" role="group" aria-label="住户位置">
+  <svg class="locate-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+  <span id="locate-status" role="status"></span>
+  <span id="locate-feedback" role="status" aria-atomic="true"></span>
+  <button id="locate-back" type="button">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/></svg>返回原视角
+  </button>
+  <button id="locate-close" type="button" title="保留近景，关闭定位" aria-label="保留近景，关闭定位">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
+ </div>
+ <div class="toolbar glass" id="room-toolbar" role="group" aria-label="视角与房间工具">
+  <button id="view-switch" type="button" aria-controls="view-options" aria-expanded="false" aria-label="切换视角，当前为立体" data-mode="view3d">
+   <svg class="view-symbol" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2 22 7.5v10L12 23 2 17.5v-10ZM2 7.5 12 13l10-5.5M12 13v10"/>
+    <path d="M3 3h18v18H3ZM3 14h10V3m0 11h8"/>
+    <path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15.2 12a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0Z"/>
+   </svg>
+   <span id="view-current">立体</span>
+   <svg class="view-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+  </button>
+  <div id="view-options" class="views" role="group" aria-label="切换视角"><button id="view3d" aria-pressed="true">立体</button><button id="view2d" aria-pressed="false">平面</button><button id="view-first" type="button" aria-pressed="false" title="第一视角行走" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12S5.5 5 12 5s10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>第一视角</button></div>
   <details id="first-options">
-   <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7m4 0h5M4 17h2m5 0h9"/><circle cx="13" cy="7" r="2.4"/><circle cx="8.5" cy="17" r="2.4"/></svg>我的视角</summary>
-   <section aria-label="我的视角设置">
-    <div class="first-title"><b>我的形象</b><button type="button" id="first-add">＋ 导入 GLB</button></div>
+   <summary aria-label="玩家形象"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7m4 0h5M4 17h2m5 0h9"/><circle cx="13" cy="7" r="2.4"/><circle cx="8.5" cy="17" r="2.4"/></svg><span>玩家</span>形象</summary>
+   <section aria-label="玩家形象与视线">
+    <div class="first-title"><b>我的第一视角</b><button type="button" id="first-add">＋ 导入 GLB</button></div>
     <select id="first-model" aria-label="玩家模型"><option value="">无模型 · 自由行走</option></select>
     <p id="first-state" role="status"></p>
     <p>不选模型也能走动。可从本机角色库选用形象，或导入带 Mixamo 骨架的 GLB。不会替换屋内住户。</p>
@@ -60,86 +95,231 @@
     <label><input type="checkbox" id="first-chat" checked> 附近住户主动搭话</label>
     <p class="first-tips">点桌椅坐下，点住户气泡回复。发送后才会调用对应会话。</p>
     <p id="first-reduce" hidden>已跟随系统减少动态效果。</p>
-    <p>拖动环顾，点击互动。WASD 或方向键移动，Q / E 转身，Shift 快走，Esc 退出。触屏可用摇杆。</p>
+    <p><span class="first-touch-tip">点「拍照」隐藏界面，用手机截图保存，轻点画面恢复。</span><span class="first-keyboard-tip">点击空白画面后直接移动鼠标环顾，短按 Esc 释放鼠标，按住 Esc 退出第一人称。WASD 或方向键移动，Q / E 转身，Shift 快走，F 互动，P 隐藏界面。触屏或浏览器限制时可拖动环顾。</span></p>
    </section>
   </details>
-  <select id="wallmode" aria-label="墙体显示"><option value="full">完整墙高</option><option value="cut">剖切墙体</option></select>
-  <details id="home-atmosphere"><summary>氛围与作息</summary>
+  <details id="home-atmosphere"><summary>氛围</summary>
    <div class="atmosphere-body glass">
-    <label>光照时段<select id="home-period"><option value="real">跟随本机时间</option><option value="dawn">清晨</option><option value="afternoon">午后</option><option value="dusk">黄昏</option><option value="night">夜晚</option></select></label>
-    <section id="wx" aria-label="天气与庭院">
-     <div class="wx-title"><strong>窗外天气</strong><label><input type="checkbox" id="wx-auto">自动轮换</label></div>
-     <div id="wx-picker" role="group" aria-label="手动天气"></div>
-     <small id="wx-status" role="status"></small>
-     <div class="wx-items"><label><input type="checkbox" id="wx-lights">暖光灯串</label><label><input type="checkbox" id="wx-plants">窗台小绿植</label></div>
-    </section>
-    <label>界面质感<select id="glass-style"><option value="auto">跟随系统</option><option value="liquid">液态玻璃 · 通透</option><option value="frost">液态玻璃 · 柔雾</option></select></label>
-    <label>室内灯与电脑微光<select id="home-lamps"><option value="auto">自动 · 随人开关</option><option value="on">常开</option><option value="off">常关</option></select></label>
-    <label class="routine-switch"><input type="checkbox" id="home-hd"> 原图高清（切换后重新加载）</label>
-    <div id="home-zones" role="group" aria-label="分区开关"></div>
-    <div class="zone-meta"><span id="zone-state"></span><button id="release-zones" type="button" hidden>恢复自动</button></div>
-    <label class="routine-switch"><input id="touch-chat" type="checkbox"> 摸头或戳脸时同步到主会话</label>
-    <p id="touch-state" role="status"></p>
-    <label class="routine-switch"><input id="home-routine" type="checkbox"> 主住户自主作息</label>
-    <p id="routine-state" role="status"></p>
-    <details class="living-settings" id="group-settings"><summary>手机 · 真实群聊</summary>
-     <label class="routine-switch"><input type="checkbox" id="group-on"> 启用群聊联动</label>
-     <label>允许的群<select multiple id="group-allow" aria-label="允许的群"></select></label>
-     <label>发言权限<select id="group-mode"><option value="read">只读不发</option><option value="reply">允许自主回复</option></select></label>
-     <label>单群冷却（分钟）<input id="group-cool" type="number" min="1" max="1440" value="10"></label>
-     <p class="agenda-meta">自主回复会把最近 6 条群消息交给对话模型。这里只控制手机联动，群聊插件原有的点名回复仍单独生效。</p>
-     <div class="agenda-actions"><button class="primary" id="group-save" type="button">保存群聊设置</button><button id="group-check" type="button">只读测试</button></div><p id="group-info" role="status"></p>
-    </details>
-    <form id="resident-go"><label for="resident-room">请主住户前往</label><div><select id="resident-room"></select><button type="submit">出发</button></div></form>
+    <div class="atmo-head">
+     <strong class="atmo-title">氛围</strong>
+     <div class="atmo-pages" role="group" aria-label="氛围分类">
+      <button type="button" id="atmo-weather" aria-controls="atmo-weather-page" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>天气与光照</button>
+      <button type="button" id="atmo-light" aria-controls="atmo-light-page" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6c0-4 4-4 4-9a7 7 0 0 0-14 0c0 5 4 5 4 9ZM9 20h6m-4 2h2"/></svg>室内灯光</button>
+     </div>
+     <button id="atmo-close" type="button" aria-label="收起氛围"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="atmo-content">
+     <div id="atmo-weather-page" role="group" aria-label="天气与光照">
+      <label>光照时段<select id="home-period"><option value="real">跟随本机时间</option><option value="dawn">清晨</option><option value="afternoon">午后</option><option value="dusk">黄昏</option><option value="night">夜晚</option></select></label>
+      <section id="wx" aria-label="天气与庭院">
+       <div class="wx-title"><strong>窗外天气</strong><label><input type="checkbox" id="wx-auto">自动轮换</label></div>
+       <div id="wx-picker" role="group" aria-label="手动天气"></div>
+       <div class="wx-choose"><button type="button" id="wx-real" aria-haspopup="dialog">跟随真实天气</button>
+       <button type="button" id="wx-manual" hidden>停止跟随</button></div>
+       <small id="wx-status"  role="status"></small>
+       <div class="wx-items"><label><input type="checkbox" id="wx-lights">暖光灯串</label><label><input type="checkbox" id="wx-plants">窗台小绿植</label></div>
+      </section>
+     </div>
+     <div id="atmo-light-page" role="group" aria-label="室内灯光">
+      <div class="atmo-modes">
+       <label>室内灯与电脑微光<select id="home-lamps"><option value="auto">自动 · 随人开关</option><option value="on">常开</option><option value="off">常关</option></select></label>
+       <label>夜间室内亮度<select id="home-night"><option value="dim">微暗氛围</option><option value="standard">标准</option><option value="bright">明亮</option></select></label>
+      </div>
+      <div class="atmo-zones">
+       <strong class="atmo-zones-title">分区灯光</strong>
+       <div id="home-zones" role="group" aria-label="分区开关" aria-describedby="zone-state"></div>
+       <div class="zone-meta"><span id="zone-state"></span><button id="release-zones" type="button" hidden>恢复自动</button></div>
+      </div>
+     </div>
+    </div>
+    <nav class="atmo-links" aria-label="常用入口">
+     <button type="button" data-to="residents-open">安排住户</button>
+     <button type="button" data-to="life-open">生活日程</button>
+     <button type="button" data-to="permissions-dialog">连接与权限</button>
+    </nav>
    </div>
   </details>
-  <button title="点击单扇门可单独开关" id="doors" disabled aria-pressed="false">门扇关闭</button>
+  <button id="display-open" type="button" aria-haspopup="dialog" aria-label="房屋显示" title="房屋显示与画质" data-to="display-dialog">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-5 9 5-9 5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><span>房屋</span>显示
+  </button>
  </div>
+ <dialog id="display-dialog" class="ui-sheet" aria-labelledby="display-title">
+  <header><h2 id="display-title">房屋显示</h2><button data-close type="button">完成</button></header>
+  <div class="display-controls">
+   <div class="display-group">
+    <div id="wall-field">
+     <label for="wallmode" id="wall-label">墙体高度</label>
+     <select id="wallmode"><option value="full">完整墙高</option><option value="cut">剖切墙体</option></select>
+     <div id="wall-choices" class="display-choices" role="group" aria-labelledby="wall-label">
+      <button type="button" data-value="full" aria-pressed="true">
+       <svg class="wall-sample" aria-hidden="true" viewBox="0 0 128 88">
+        <path fill="#91ada3" d="M9 55 64 30l55 25v6L64 86 9 61Z"/>
+        <path fill="#f5e1be" d="M9 55 64 30l55 25-55 25Z"/>
+        <path fill="#b9d9ce" d="M9 55V27L64 2v28Z"/>
+        <path fill="#8cb9af" d="M64 2l55 25v28L64 30Z"/>
+        <path fill="#a3d4dd" stroke="#f8fffd" stroke-width="2.3" d="M23 27 47 16v14L23 41Zm12-5v13"/>
+        <path fill="#e3b477" stroke="#fff9ed" stroke-width="2" d="m85 19 12 5.5V35l-12-5.5Z"/>
+        <path fill="#97b4a5" d="m41 56 22-10 24 11-22 10Z"/>
+        <path fill="#6a9c94" d="M9 27 64 52v28L9 55Z"/>
+        <path fill="#b7d9cb" d="m64 52 55-25v28L64 80Z"/>
+        <path fill="#d09d66" stroke="#fff6dd" stroke-width="1.5" d="m83 51 14-6.5V65l-14 6.5Z"/>
+        <path fill="none" stroke="#e9f7ec" stroke-width="2" stroke-linejoin="round" d="M9 27 64 52l55-25L64 2Z"/>
+        <circle cx="94" cy="56" r="1.3" fill="#765d46"/>
+       </svg>
+       完整墙高
+      </button>
+      <button type="button" data-value="cut" aria-pressed="false">
+       <svg class="wall-sample" aria-hidden="true" viewBox="0 0 128 88">
+        <path fill="none" stroke="#87afa6" stroke-width="1.6" stroke-dasharray="4 3" d="M9 46V27L64 2l55 25v19M64 2v19"/>
+        <path fill="#91ada3" d="M9 55 64 30l55 25v6L64 86 9 61Z"/>
+        <path fill="#f5e1be" d="M9 55 64 30l55 25-55 25Z"/>
+        <path fill="#b9d9ce" d="M9 55v-9l55-25v9Z"/>
+        <path fill="#8cb9af" d="m64 21 55 25v9L64 30Z"/>
+        <path fill="#97b4a5" d="m41 56 22-10 24 11-22 10Z"/>
+        <path fill="#c98f59" d="m31 49 27-12 12 5v7L43 61l-12-5Z"/>
+        <path fill="#eab376" d="M31 49v-8l27-12 5 2v8l-27 12Z"/>
+        <path fill="#ffce92" d="m36 48 27-12 9 4-27 12Z"/>
+        <path fill="#ffffff" d="m61 55 10-5 11 5-10 5Z"/>
+        <path fill="#6a9c94" d="M9 46 64 71v9L9 55Z"/>
+        <path fill="#b7d9cb" d="m64 71 55-25v9L64 80Z"/>
+        <path fill="none" stroke="#e9f7ec" stroke-width="2" d="M9 46 64 71l55-25-55-25Z"/>
+       </svg>
+       剖切墙体
+      </button>
+     </div>
+    </div>
+    <div class="display-doors">
+     <div>室内门扇<small id="door-status" role="status"></small></div>
+     <button type="button" title="点击单扇门可单独开关" id="doors" disabled aria-pressed="false" aria-describedby="door-status">门扇关闭</button>
+     <p class="display-tip">也可以点场景中的门，单独开关。</p>
+    </div>
+   </div>
+   <div class="display-group">
+    <div class="glass-field">
+     <label for="glass-style" id="glass-label">界面质感</label>
+     <select id="glass-style"><option value="auto">跟随系统</option><option value="liquid">液态玻璃 · 通透</option><option value="frost">液态玻璃 · 柔雾</option></select>
+     <div id="glass-choices" class="display-choices" role="group" aria-labelledby="glass-label">
+      <button type="button" data-value="auto" aria-pressed="true"><span class="glass-sample" aria-hidden="true"></span>跟随系统</button>
+      <button type="button" data-value="liquid" aria-pressed="false"><span class="glass-sample" aria-hidden="true"></span>通透</button>
+      <button type="button" data-value="frost" aria-pressed="false"><span class="glass-sample" aria-hidden="true"></span>柔雾</button>
+     </div>
+    </div>
+    <label class="routine-switch">
+     <input type="checkbox" id="home-hd" aria-labelledby="hd-label" aria-describedby="hd-hint">
+     <span><span id="hd-label">原图高清</span><span id="hd-hint">切换后会立即重新加载房屋</span></span>
+    </label>
+   </div>
+  </div>
+  <p class="display-help">立体视图可以切换墙高。点场景中的单扇门可单独开关。</p>
+ </dialog>
+ <dialog id="permissions-dialog" class="ui-sheet" aria-labelledby="permissions-title">
+  <header><h2 id="permissions-title"><svg class="permit-phone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 5.5V11c0 5 4.6 9.4 8.5 11 3.9-1.6 8.5-6 8.5-11V5.5L12 2Z"/><path d="m8.5 12 2.4 2.4 4.9-5"/></svg>连接与权限</h2><button data-close type="button">完成</button></header>
+  <div id="permission-controls"></div>
+  <a class="ui-more" href="./preferences#whale-link"><span class="permit-wide">设置同住者的独立连接 ↗</span><span class="permit-phone">设置同住者的独立连接</span><svg class="permit-phone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 18 6M8 6h10v10"/></svg></a>
+ </dialog>
  <div id="placement-bar" class="glass" hidden><div><strong id="placement-title"></strong><p id="placement-hint">点击地面确认，也可用方向键微调后按 Enter。</p><output id="placement-room"></output></div><button id="cancel-placement" type="button">取消</button></div>
+ <div id="first-escape" role="note"><i></i>按住 <kbd>Esc</kbd> 退出第一人称</div>
+ <div id="first-reticle" aria-hidden="true"></div>
  <div id="first-stick" role="group" aria-label="按住拖动摇杆走路"><span></span></div>
  <button type="button" id="nearby-talk" hidden aria-live="polite">
   <span class="nearby-top"><b id="nearby-name"></b><span>回复 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4-5 5 5 5M4 9h7a5 5 0 0 1 5 5v2"/></svg></span></span>
   <span id="nearby-line"></span>
  </button>
- <aside id="duo-lines" class="glass" hidden aria-live="polite"></aside>
- <aside id="watch-chat" class="glass" hidden><div><strong id="watch-title">一起看电视</strong><button id="watch-leave">结束陪看</button></div><small id="watch-sight"></small><p id="watch-lines" aria-live="polite"></p><p id="watch-status" role="status"></p><form id="watch-say"><input id="watch-input" aria-label="和陪看角色聊剧情" placeholder="聊聊正在看的剧情"><button class="primary">发送</button></form></aside>
+ <aside id="duo-lines" class="glass" hidden aria-live="polite"><span id="duo-text"></span><button type="button" id="duo-dismiss" aria-label="收起住户对话"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button></aside>
+ <aside id="watch-chat" class="glass" hidden><div><strong id="watch-title">一起看电视</strong><button id="watch-fold" type="button" aria-controls="watch-sight watch-lines watch-status watch-say" aria-expanded="true" aria-label="收起陪看对话">收起</button><button id="watch-leave">结束陪看</button></div><small id="watch-sight"></small><p id="watch-lines" aria-live="polite"></p><p id="watch-status" role="status"></p><form id="watch-say"><input id="watch-input" aria-label="和陪看角色聊剧情" placeholder="聊聊正在看的剧情"><button type="submit" class="primary">发送</button><button id="watch-recover" type="button" aria-label="找回上一条提问" aria-controls="watch-input" hidden>找回</button></form></aside>
  <div id="stage" aria-label="三维房屋，左键环绕，中键拖动画面，滚轮或双指缩放"></div><div id="plan" hidden></div>
- <dialog id="residents" aria-labelledby="residents-title">
-  <header class="life-bar"><div><h2 id="residents-title">家中住户</h2><span id="residents-count"></span></div><button id="residents-close">关闭</button></header>
+ <div id="return-view" role="status" aria-atomic="true"></div>
+ <svg id="locate-frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <path id="locate-corners" d="M4 23V15Q4 4 15 4H23 M77 4H85Q96 4 96 15V23 M96 77V85Q96 96 85 96H77 M23 96H15Q4 96 4 85V77" vector-effect="non-scaling-stroke"/>
+  <use href="#locate-corners"/>
+ </svg>
+ <dialog id="residents" data-person="primary" aria-labelledby="residents-title">
+  <header class="life-bar"><div><h2 id="residents-title">家中住户</h2><span id="residents-count"></span></div><button id="residents-close" type="button" aria-label="关闭住户面板"><span>关闭</span><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+  <div id="resident-tabs" role="group" aria-label="选择住户">
+   <button type="button" id="person-primary" aria-controls="primary-card" aria-pressed="true"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v2"/></svg>主住户</button>
+   <button type="button" id="person-guest" aria-controls="guest-card guest-stay guest-schedule" aria-pressed="false"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 4a3.5 3.5 0 0 1 0 7m3 3c2.4 1 4 2.7 4 6"/></svg>同住者</button>
+  </div>
   <div class="duo-body">
-   <div class="duo-people"><div><strong id="primary-name">大肥鱼</strong><small>主卧 · 主住户</small><span id="duo-main"></span></div>
-    <div><strong id="guest-name">同住者</strong><small id="guest-room"></small><span id="guest-state"></span></div></div>
-   <div class="duo-line"><b>同住者的居住方式</b><div><button id="guest-home">常驻同住</button><button id="guest-visit">串门做客</button></div></div>
-   <p id="guest-hint"></p>
-   <div class="duo-line" id="guest-visit-line" hidden>
-    <select id="guest-duration" aria-label="做客时长"><option value="0">直到送住户回家</option><option value="30">做客半小时</option><option value="60">做客 1 小时</option><option value="120">做客 2 小时</option></select>
-    <button id="guest-invite"></button>
+   <div class="duo-people">
+    <section id="primary-card" class="duo-person" aria-label="主住户">
+     <div class="duo-identity">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M6 9v11h12V9M10 20v-6h4v6"/></svg>
+      <div><small>主卧 · 主住户</small><strong id="primary-name">大肥鱼</strong></div>
+      <button type="button" id="main-plan"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 15h4"/></svg>今日安排</button>
+     </div>
+     <span class="duo-status" id="duo-main"></span>
+     <div class="duo-tools">
+      <button type="button" id="main-locate" aria-label="定位主住户"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>定位</button>
+      <button type="button" id="main-closet" aria-label="主住户换装"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6Z"/></svg>换装</button>
+      <button type="button" id="main-traces" aria-label="主住户今日足迹"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5 9 3l6 2 6-2v16l-6 2-6-2-6 2V5Z M9 3v16m6-14v16"/></svg>足迹</button>
+     </div>
+     <form id="resident-go">
+      <fieldset id="main-destination" class="duo-send">
+       <select id="resident-room" aria-label="请主住户前往"></select>
+       <button type="submit">出发</button>
+      </fieldset>
+     </form>
+     <button id="main-outing" class="duo-outing" type="button" disabled>查看外出状态…</button>
+    </section>
+    <section id="guest-card" class="duo-person" aria-label="同住者">
+     <div class="duo-identity">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0m2-14v6m-3-3h6"/></svg>
+      <div><small id="guest-room"></small><strong id="guest-name">同住者</strong></div>
+      <button type="button" id="guest-agenda" aria-controls="guest-schedule"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 15h4"/></svg>今日安排</button>
+     </div>
+     <span class="duo-status" id="guest-state"></span>
+     <div class="duo-tools">
+      <button type="button" id="guest-locate" aria-label="找到同住者"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>定位</button>
+      <button type="button" id="guest-closet" aria-label="同住者换装"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6Z"/></svg>换装</button>
+      <button type="button" id="guest-traces" aria-label="同住者今日足迹"><svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5 9 3l6 2 6-2v16l-6 2-6-2-6 2V5Z M9 3v16m6-14v16"/></svg>足迹</button>
+     </div>
+     <div class="duo-send" id="guest-destination">
+      <select id="guest-action" aria-label="让同住者">
+       <option value="meet">找主住户玩</option><option value="stroll">在家走走</option><option value="garden">庭院散步</option><option value="terrace">坐露台长凳</option><option value="meal">去餐桌用餐</option><option value="tv">去沙发看电视</option><option value="sofa">坐沙发休息</option><option value="desk">去客房书桌</option><option value="groom">照镜子</option><option value="bathroom">去卫生间</option><option value="sleep">回客房睡觉</option>
+      </select>
+      <button type="button" id="guest-go">出发</button>
+     </div>
+     <button id="guest-outing" class="duo-outing" type="button" disabled>查看外出状态…</button>
+     <div id="guest-arrange" hidden></div>
+    </section>
    </div>
-   <section id="guest-options">
-    <div class="duo-line"><b>同住者的穿搭</b><button id="guest-closet">管理造型</button></div>
-    <p id="guest-wear"></p>
-    <div class="duo-line"><b>今日安排</b><small id="guest-date"></small></div>
+   <p id="duo-notice" role="status" hidden></p>
+   <div role="status" id="guest-error"></div>
+   <details id="guest-schedule">
+    <summary>同住者的今日安排 <small id="guest-date"></small></summary>
     <ol id="guest-plan"></ol>
-    <div class="duo-buttons"><button id="guest-locate">找到同住者</button><button id="duo-sofa">两人坐沙发</button><button id="duo-meal">一起用餐</button><button id="duo-walk">室内散步</button><button id="duo-garden">一起逛庭院</button><button id="duo-terrace">一起坐长凳</button></div>
-    <div class="duo-line"><label for="guest-action">让同住者</label><select id="guest-action">
-     <option value="meet">找主住户玩</option><option value="stroll">在家走走</option><option value="garden">庭院散步</option><option value="terrace">坐露台长凳</option><option value="meal">去餐桌用餐</option><option value="tv">去沙发看电视</option><option value="sofa">坐沙发休息</option><option value="desk">去客房书桌</option><option value="groom">照镜子</option><option value="bathroom">去卫生间</option><option value="sleep">回客房睡觉</option>
-    </select><button id="guest-go">出发</button></div>
+    <p id="guest-empty"></p>
+   </details>
+   <section id="guest-stay" aria-label="同住者的居住方式">
+    <div class="duo-line"><b>同住者的居住方式</b><div><button id="guest-home">常驻同住</button><button id="guest-visit">串门做客</button></div></div>
+    <p id="guest-hint"></p>
+    <div class="duo-line" id="guest-visit-line" hidden>
+     <select id="guest-duration" aria-label="做客时长"><option value="0">直到送住户回家</option><option value="30">做客半小时</option><option value="60">做客 1 小时</option><option value="120">做客 2 小时</option></select>
+     <button id="guest-invite"></button>
+    </div>
+   </section>
+   <section id="guest-options">
+    <div class="duo-line"><b>双人活动</b><small id="guest-wear"></small></div>
+    <div class="duo-buttons"><button id="duo-sofa">两人坐沙发</button><button id="duo-meal">一起用餐</button><button id="duo-walk">室内散步</button><button id="duo-garden">一起逛庭院</button><button id="duo-terrace">一起坐长凳</button></div>
    </section>
    <section id="duo-social">
-    <div class="duo-line"><b>同屋互动</b><a href="./preferences">连接设置 ↗</a></div>
+    <div class="duo-line"><b>同屋互动</b><button type="button" id="social-toggle" aria-expanded="false" aria-controls="social-controls">同屋互动<svg class="person-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="./preferences#whale-link">连接设置 ↗</a></div>
     <p id="link-live">正在检查同住者的连接…</p>
-    <div class="duo-line"><label><input type="checkbox" id="duo-chat"> 双人自主对话</label>
+    <div id="social-controls">
+     <div class="duo-line"><label><input type="checkbox" id="duo-chat"> 双人自主对话</label>
      <label>冷却 <input id="duo-delay" type="number" min="60" max="3600" value="900" step="1"> 秒</label></div>
-    <p id="duo-state" role="status">空闲偶遇时互相看一眼，每次最多一问一答。</p>
+     <p id="duo-state" role="status">空闲偶遇时互相看一眼，每次最多一问一答。</p>
+    </div>
    </section>
-   <div role="status" id="guest-error"></div>
   </div>
  </dialog>
  <dialog id="life-dialog" data-default-resident="大肥鱼" aria-labelledby="life-title">
-  <header class="life-bar"><div><h2 id="life-title">生活日程</h2><p id="life-day"></p></div><button id="life-close" type="button">关闭</button></header>
+  <header class="life-bar"><div><h2 id="life-title">生活日程</h2><p id="life-day"></p></div><div class="life-links"><button id="life-traces" type="button">今日足迹</button><button id="life-close" type="button" aria-label="关闭生活日程"><span>关闭</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></header>
   <div class="life-content">
-   <aside>
+   <aside id="life-profile" aria-label="主住户状态">
     <div class="life-profile"><span class="life-kicker">主住户</span><strong id="life-now"></strong></div>
+    <section class="routine-box"><label class="ui-switch"><b>主住户自主作息</b><input id="home-routine" type="checkbox" role="switch"></label>
+     <p id="routine-state" role="status"></p></section>
     <div class="life-stats">
      <label>精力 <b id="life-energy"></b><progress id="life-energy-bar" max="100"></progress><span id="life-energy-word"></span></label>
      <label>心情 <b id="life-mood"></b><progress id="life-mood-bar" max="100"></progress><span id="life-mood-word"></span></label>
@@ -148,7 +328,12 @@
     <h3>最近发生</h3><ol id="life-recent"></ol><small id="life-updated" role="status"></small>
    </aside>
    <div class="life-main">
-    <div class="life-nav"><button id="life-today" aria-pressed="true">今天</button><button id="life-past" aria-pressed="false">往日记录</button><button id="life-rhythm" type="button">日程设置</button></div>
+    <nav class="life-nav" aria-label="生活日程">
+     <button type="button" id="life-today" aria-controls="agenda" aria-pressed="true">今天</button>
+     <button type="button" id="life-status" aria-controls="life-profile" aria-pressed="false">状态</button>
+     <button type="button" id="life-past" aria-controls="life-history" aria-pressed="false">往日记录</button>
+     <button id="life-rhythm" type="button" aria-controls="rhythm" aria-haspopup="dialog">日程设置</button>
+    </nav>
     <section id="agenda" aria-labelledby="agenda-heading">
 
      <div class="agenda-heading"><h2 id="agenda-heading">今日重要事件</h2><span id="agenda-count"></span></div>
@@ -159,11 +344,11 @@
       <label id="agenda-video-label" hidden>指定视频 BV 号（选填）<input id="agenda-video" maxlength="12" placeholder="BV…"></label>
       <div class="agenda-actions"><button type="submit">保存</button><button type="button" id="agenda-abort">返回</button></div>
      </form>
-     <div class="agenda-actions"><button type="button" id="agenda-add">＋ 新增</button><button type="button" id="agenda-new" title="保留已完成事件，重新安排待办">重新安排</button></div>
-     <p id="agenda-note" role="status"></p>
+     <div class="agenda-actions"><button type="button" id="agenda-add">＋ 新增</button><button type="button" id="agenda-new" title="保留手动安排、进行中和已完成的事件，只重排自动待办">重新安排</button></div>
     </section>
 
     <section id="life-history" hidden><h3>过去 35 天</h3><div id="life-days"></div></section>
+    <p id="agenda-note" role="status"></p>
    </div>
   </div>
  </dialog>
@@ -207,21 +392,22 @@
     <label>适用住户<select id="rc-who"></select></label>
     <label class="rc-wide">活动描述 <small>选填</small><textarea id="rc-note" rows="2" placeholder="写下活动内容，作为回答近况时的参考" maxlength="140"></textarea></label>
     <label class="rc-wide">区域与动作模板<select id="rc-kind"></select></label>
+    <label class="rc-wide">本地动作<select id="rc-motion"><option value="">使用模板默认动作</option></select><small id="rc-tip"></small></label>
     <label>持续时长（分钟）<span class="rh-count"><input id="rc-min" type="number" min="1" max="180" required aria-label="最短分钟"> 至 <input id="rc-max" type="number" min="1" max="180" required aria-label="最长分钟"></span></label>
     <label>出现频率（倍）<input id="rc-weight" type="number" min="0.1" max="10" step="0.1" required></label>
     <fieldset class="rc-wide"><legend>允许时段</legend><div id="rc-hours"></div></fieldset>
    </div>
-   <footer class="rh-foot"><span id="rc-status" role="status"></span><button class="rh-accent" type="submit">保存活动</button></footer>
+   <footer class="rh-foot"><span id="rc-status" role="status"></span><button type="submit">保存活动</button><button id="rc-save-today" class="rh-accent" type="submit">保存并安排今天</button></footer>
   </form>
  </dialog>
  <dialog id="rh-insert" class="rh-dialog" aria-labelledby="ri-title">
   <form id="ri-form"><header class="rh-head"><h2 id="ri-title">加入今日日程</h2><button type="button" id="ri-back">取消</button></header>
-   <div class="rc-fields"><strong class="rc-wide" id="ri-name"></strong><label>住户<select id="ri-who"></select></label><label>时间<input type="time" id="ri-time" required></label></div>
+   <div class="rc-fields"><strong class="rc-wide" id="ri-name"></strong><label>住户<select id="ri-who" required></select></label><label>时间<input type="time" id="ri-time" required></label><small class="rc-wide" id="ri-hint">确认后才会加入今天。取消会保留活动。</small></div>
    <footer class="rh-foot"><span id="ri-status" role="status"></span><button type="submit" class="rh-accent">加入今天</button></footer>
   </form>
  </dialog>
  <dialog id="tv-dialog" aria-labelledby="tv-name">
-  <div class="tv-heading"><h2 id="tv-name">电视</h2><div class="tv-display-actions"><button id="tv-fullscreen" type="button" hidden>全屏</button><button id="tv-close" type="button">收起到电视</button></div></div>
+  <div class="tv-heading"><h2 id="tv-name">电视</h2><div class="tv-display-actions"><button id="tv-fullscreen" type="button" hidden>全屏</button><button id="tv-sit" type="button" title="我坐到电视旁的沙发上" disabled>我坐下看</button><button id="tv-close" type="button">收起到电视</button></div></div>
   <div class="tv-tabs" role="group" aria-label="电视内容"><button id="tv-video" type="button" aria-pressed="true">视频</button><button id="tv-web" type="button" aria-pressed="false">逛 B 站</button></div>
   <div id="tv-screen">
    <p id="tv-empty">选择视频后在这里观看</p>
@@ -244,9 +430,14 @@
       <label>片名<input id="film-title" maxlength="120"></label><label>分集<input id="film-ep" maxlength="60"></label>
       <label>简介<input id="film-intro" maxlength="600"></label><button>加入片单</button>
      </form></details>
-     <p id="film-note" role="status"></p><button class="primary" id="film-join" disabled>一起看电视</button>
-     <label class="routine-switch"><input type="checkbox" id="film-talk"> 陪看时聊剧情</label><p class="agenda-meta">两人共享画面描述，各自回复，共用发言间隔。</p>
-     <label>参与陪看聊天<select id="film-people" title="只邀请所选住户，其他人继续原日程"><option value="primaryResident">主住户</option><option value="roommate">同住者</option><option value="both">两人一起</option></select></label>
+     <p id="film-note" role="status"></p>
+     <section class="film-company" aria-labelledby="film-company-title">
+      <div class="film-company-head"><h4 id="film-company-title">一起看电视</h4><span id="film-seats"></span></div>
+      <label for="film-people">邀请谁<select id="film-people" title="只邀请所选住户，其他人继续原日程"><option value="primaryResident">主住户</option><option value="roommate">同住者</option><option value="both">两人一起</option></select></label>
+      <p id="film-hint" role="status"></p>
+      <button type="button" class="primary" id="film-join" aria-describedby="film-seats film-hint" disabled>邀请住户陪看</button>
+     </section>
+     <label class="routine-switch"><input type="checkbox" id="film-talk"> 陪看时聊剧情</label><p class="agenda-meta">两人陪看时共享画面描述，分别回复，共用发言间隔。</p>
      <details id="vision-settings"><summary>陪看视觉识图</summary>
       <label>识图方式<select id="vision-mode"><option value="shared">A · 共享画面描述（推荐）</option><option value="native">B · 主会话直传（当前回退 A）</option><option value="text">仅用文字</option></select></label>
       <label>视觉模型<select id="vision-model"></select></label>
@@ -261,19 +452,55 @@
  </dialog>
  <div id="tv-remote" class="glass" role="group" aria-label="客厅电视控制" hidden><button id="tv-camera" type="button">全屋视角</button><button id="tv-expand" type="button">电视面板</button><button id="tv-audio" type="button" hidden>开启声音</button><button id="tv-off" type="button">关机</button></div>
  <div class="stage-foot">
-  <div class="where glass"><h1 id="location">全屋</h1><p id="caption">两室一厅一厨一卫</p><div class="resident-line"><p id="resident-status" aria-live="polite"></p><button id="resident-locate" type="button" hidden>定位主住户</button><button id="resident-closet" type="button">衣柜</button><button type="button" id="dialogue-open" aria-controls="home-chat" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 11c0 4.6-3.8 8-8.9 8a11 11 0 0 1-4-.7L3 20l1.4-4.6A7.3 7.3 0 0 1 3 11c0-4.6 3.9-8 8.9-8s8.9 3.4 8.9 8Z"/><path d="M8 10h8M8 13.5h4"/></svg>对话</button></div><p id="plan-position" title="平面图室内左上角为原点，X 向右，Z 向下，单位米" hidden></p><p id="command-feedback" role="status"></p><p id="resident-model-status" role="status"></p></div>
+  <div class="where glass"><h1 id="location">全屋</h1><p id="caption">两室一厅一厨一卫</p>
+   <div class="resident-line">
+    <p id="resident-status" aria-live="polite"></p>
+    <div id="locate-adjust" role="group" aria-label="调整定位视图">
+     <button id="locate-minus" type="button" aria-label="缩小" title="缩小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+     <button id="locate-again" type="button" aria-label="重新定位"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+      <svg class="locate-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+      <span id="locate-label">重新定位</span>
+     </button>
+     <button id="locate-plus" type="button" aria-label="放大" title="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <div id="resident-actions" role="group" aria-label="主住户操作">
+     <button id="resident-locate" type="button" title="定位主住户" aria-label="定位主住户" hidden><span>定位<span>主住户</span></span></button>
+     <button id="resident-closet" title="主住户换装" type="button">换装</button>
+     <button type="button" id="dialogue-open" aria-controls="home-chat" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 11c0 4.6-3.8 8-8.9 8a11 11 0 0 1-4-.7L3 20l1.4-4.6A7.3 7.3 0 0 1 3 11c0-4.6 3.9-8 8.9-8s8.9 3.4 8.9 8Z"/><path d="M8 10h8M8 13.5h4"/></svg>对话</button>
+    </div>
+   </div>
+   <p id="plan-position" title="平面图室内左上角为原点，X 向右，Z 向下，单位米" hidden></p><p id="command-feedback" role="status"></p><p id="resident-model-status" role="status"></p></div>
   <div id="first-nav" role="group" aria-label="第一视角导航">
-   <span><kbd>W A S D</kbd> 移动　拖动环顾　<kbd>Shift</kbd> 快走</span>
-   <button type="button" id="first-rise" hidden>起身</button>
-   <button type="button" id="first-reset" title="回到玄关" aria-label="回到玄关"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8m-16-2v11h5v-6h4v6h5V9"/></svg></button>
-   <button type="button" id="first-exit" title="退出第一视角 (Esc)">退出</button>
+   <span id="first-instructions"><kbd>WASD</kbd> 移动　点击画面环顾</span>
+   <div id="first-context" role="group" aria-label="当前可用的操作">
+    <button type="button" id="first-drink" hidden></button>
+    <button type="button" id="first-use" aria-keyshortcuts="F" hidden></button>
+    <button type="button" id="first-tv" hidden>看电视</button>
+    <button type="button" id="first-rise" hidden>起身</button>
+   </div>
+   <div id="first-commands">
+    <button type="button" id="first-find" title="找到住户，再点切换另一位"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3"/><path d="M19 20v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M3 8V4h4m10 0h4v4"/></svg>找住户</button>
+    <button type="button" id="first-reset" title="回到玄关" aria-label="回到玄关"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8m-16-2v11h5v-6h4v6h5V9"/></svg>回到玄关</button>
+    <button type="button" id="first-photo" aria-pressed="false" title="纯净拍照 (P)，再按 P 或短按 Esc 恢复界面" aria-label="纯净拍照" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h2l2-3h6l2 3h2a3 3 0 0 1 3 3v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a3 3 0 0 1 3-3Z"/><circle cx="12" cy="13" r="4"/></svg><span class="first-label">拍照</span></button>
+    <button type="button" id="first-exit" title="退出第一视角 (按住 Esc)" aria-label="退出第一视角"><svg class="first-exit-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>退出</button>
+   </div>
   </div>
   <div class="camera glass" id="camera" role="group" aria-label="相机控制">
-   <button id="left" aria-label="向左环绕" title="向左环绕"></button><button id="right" aria-label="向右环绕" title="向右环绕"></button>
-   <button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button>
+   <button id="left" type="button" aria-label="左转，向左环绕" title="向左环绕"><span class="camera-label">左转</span></button>
+   <button id="right" type="button" aria-label="右转，向右环绕" title="向右环绕"><span class="camera-label">右转</span></button>
+   <button id="minus" type="button" aria-label="缩小">
+    <span class="camera-mark" aria-hidden="true">−</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M15.5 15.5 21 21M7 10h6"/></svg><span class="camera-label">缩小</span>
+   </button>
+   <button id="plus" type="button" aria-label="放大">
+    <span class="camera-mark" aria-hidden="true">＋</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M15.5 15.5 21 21M7 10h6M10 7v6"/></svg><span class="camera-label">放大</span>
+   </button>
   </div>
  </div>
  <aside id="home-chat" aria-label="实时对话" hidden>
+  <div class="talk-layout">
+  <div class="talk-side">
   <div class="talk-head" id="talk-handle">
    <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 11c0 4.6-3.8 8-8.9 8a11 11 0 0 1-4-.7L3 20l1.4-4.6A7.3 7.3 0 0 1 3 11c0-4.6 3.9-8 8.9-8s8.9 3.4 8.9 8Z"/><path d="M8 10h8M8 13.5h4"/></svg>实时对话</strong>
    <button type="button" id="talk-clear" title="只清空本窗口的显示，保留会话历史">清屏</button>
@@ -290,19 +517,27 @@
    </div>
    <p id="talk-action"></p>
    <div class="talk-point"><span id="talk-live">同步中</span><span id="talk-position" title="平面图以室内左上角为原点，X 向右，Z 向下，单位为米"></span></div>
+   <button id="talk-details" type="button" aria-label="展开住户状态" aria-expanded="false" aria-controls="talk-goal talk-position">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+   </button>
   </section>
   <div id="talk-quote" hidden></div>
+  </div>
+  <div class="talk-main">
   <div id="talk-feed" role="log" aria-label="对话记录" tabindex="0"></div>
   <div class="talk-link"><span id="talk-state" role="status"></span><button type="button" id="talk-retry" hidden>重新连接</button></div>
+  <div id="talk-topics" role="group" aria-label="快捷话题，点按即发送" hidden></div>
   <form id="talk-form">
    <textarea id="talk-input" rows="1" maxlength="1200" placeholder="和住户说点什么…" aria-label="输入消息" title="Enter 发送，Shift + Enter 换行"></textarea>
    <button type="submit" id="talk-send" aria-label="发送消息" title="发送消息" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
    <button type="button" id="talk-stop" aria-label="停止回复" title="停止回复" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
   </form>
+  </div>
+  </div>
  </aside>
 
  <div id="quick-turn" class="quick-turn glass" role="group" aria-label="所选家具" hidden>
-  <strong id="quick-name"></strong><div class="quick-actions"><button data-turn="-45" aria-label="家具左转 45 度">↶ 左转</button><output id="quick-angle"></output><button data-turn="45" aria-label="家具右转 45 度">右转 ↷</button><button id="quick-remove">移除</button></div>
+  <div class="quick-head"><strong id="quick-name"></strong><button type="button" id="quick-close" aria-label="关闭家具操作"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button></div><div class="quick-actions"><button data-turn="-45" aria-label="家具左转 45 度">↶ 左转</button><output id="quick-angle"></output><button data-turn="45" aria-label="家具右转 45 度">右转 ↷</button><button id="quick-remove">移除</button></div>
   <div id="seat-actions" hidden>
    <button type="button" id="my-seat-here">我来坐</button>
    <button type="button" id="sit-here">请主住户坐下</button>
@@ -314,10 +549,16 @@
  <button id="end-edit" hidden title="结束编辑并回到浏览">✓ 结束编辑</button>
  <p id="message" role="status"></p>
 </section>
-<button type="button" id="furniture-toggle" class="glass furniture-tab" aria-controls="furniture-panel" aria-expanded="false" aria-label="展开布置栏" title="展开布置栏"><span>布置</span></button>
+<button type="button" id="furniture-toggle" class="glass furniture-tab" aria-controls="furniture-panel" aria-expanded="false" aria-label="展开布置栏" title="展开布置栏">
+ <svg class="furniture-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M5 10V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M5 18v2m14-2v2"/>
+  <path d="M6 14v-2a2 2 0 1 0-4 0v3a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-3a2 2 0 1 0-4 0v2Z"/>
+ </svg>
+ <span>布置</span>
+</button>
 <p id="furniture-alert" role="status"></p>
-<aside id="furniture-panel" class="furniture-panel glass" aria-label="房屋布置" hidden>
- <div class="drawer-head"><h2>房屋布置</h2><button type="button" id="edit-mode" role="switch" aria-checked="false">编辑</button><button type="button" id="furniture-close" aria-label="收起侧栏" title="收起侧栏"></button></div>
+<aside id="furniture-panel" data-tab="furniture" class="furniture-panel glass" aria-label="房屋布置" hidden>
+ <div class="drawer-head"><h2>房屋布置</h2><button type="button" id="edit-mode" role="switch" aria-checked="false">编辑</button><button type="button" id="furniture-close" aria-label="收起侧栏" title="收起侧栏"><svg class="drawer-cross" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
  <div class="drawer-tabs" role="group" aria-label="布置分类">
   <button id="tab-furniture" aria-controls="placed-page" aria-pressed="true">屋内家具</button>
   <button id="tab-library" aria-controls="library-page" aria-pressed="false">素材库</button>
@@ -331,7 +572,10 @@
    <label class="find-icon"><input type="search" id="asset-query" placeholder="搜索素材" aria-label="搜索家具素材" autocomplete="off" maxlength="60"></label>
    <select id="library-category" aria-label="我的分类" title="我的分类"></select>
   </div>
-  <div id="asset-facets" class="facets" role="group" aria-label="按用途筛选"></div>
+  <div class="filter-row">
+     <div id="asset-facets" class="facets" role="group" aria-label="按用途筛选"></div>
+     <button type="button" class="filter-expand" aria-controls="asset-facets" aria-expanded="false" aria-label="展开全部用途" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+    </div>
   <div class="shelf-commands editing-only">
   <details id="category-tools"><summary>管理分类</summary><form id="category-form"><input id="category-name" maxlength="60" aria-label="分类名称" placeholder="分类名称"><div class="drawer-row"><button type="submit">新建分类</button><button type="button" id="category-rename">重命名</button><button type="button" id="category-remove">移除分类</button></div></form></details>
   <details id="import-tools"><summary>导入家具</summary>
@@ -342,7 +586,7 @@
    </form><ul id="import-errors" hidden></ul>
   </details>
   </div>
-  <details id="asset-extras" class="editing-only" hidden><summary>更多摆放与整理</summary>
+  <details id="asset-extras" class="editing-only" hidden><summary>更多<span class="wide-label">摆放与整理</span></summary>
   <details id="library-combine"><summary>插入花瓶等组合家具</summary><label class="field">组合对象<select id="library-target" aria-label="选择要插入的家具"></select></label><button type="button" id="library-insert">插入所选家具</button></details>
   <section id="asset-actions" hidden>
    <details><summary>快速放到房间中央</summary><div class="field"><label for="target-room">目标房间</label><select id="target-room"></select></div><button id="place-item">放到中央</button></details>
@@ -356,7 +600,10 @@
      <label class="find-icon"><input type="search" id="placed-query" placeholder="搜索屋内家具" aria-label="搜索屋内家具" autocomplete="off" maxlength="60"></label>
      <select id="placed-list" title="按编号定位" aria-label="按编号定位屋内家具"></select>
     </div>
-    <div id="room-facets" class="facets" role="group" aria-label="按房间筛选"></div>
+    <div class="filter-row">
+     <div id="room-facets" class="facets" role="group" aria-label="按房间筛选"></div>
+     <button type="button" class="filter-expand" aria-controls="room-facets" aria-expanded="false" aria-label="展开全部房间" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+    </div>
     <button id="to-library" type="button">查看素材库</button>
     <p id="placed-empty" class="note" role="status" hidden>没有匹配的家具</p>
    </div>
@@ -376,13 +623,13 @@
     <details><summary>精确位置与倾斜角度</summary><div class="coords" id="tilt-tools"><label>前后倾斜（°）<input type="number" id="item-pitch" min="-180" max="180" step="1"></label><label>左右侧倾（°）<input type="number" id="item-roll" min="-180" max="180" step="1"></label></div>
     <div class="coords"><label>东西位置（米）<input type="number" id="item-x" step=".01"></label><label>南北位置（米）<input type="number" id="item-z" step=".01"></label></div>
     <div class="size-row"><label for="item-y">离地高度（米）</label><input id="item-y" type="number" min="0" step=".01" inputmode="decimal"></div>
-    </details><p class="note">方向键平移，空格升高，单按 Ctrl 降低。每次 10 厘米，按住 Shift 每次 50 厘米。</p><div class="pair"><button data-lock>锁定</button><button id="remove-item">移除摆设</button></div></div>
+    </details><p class="note key-guide">方向键平移，空格升高，单按 Ctrl 降低。每次 10 厘米，按住 Shift 每次 50 厘米。</p><div class="pair"><button data-lock>锁定</button><button id="remove-item">移除摆设</button></div></div>
    </div>
   </section>
  </div>
   <div id="placement-action" hidden><img id="choice-thumb" alt="" width="40" height="40"><span id="chosen-asset-name"></span><button type="button" id="choose-position" class="primary">摆放</button><button type="button" id="choose-surface">放到物体上</button></div>
  <section id="window-body" aria-label="窗户" hidden>
-  <label>点选画面里的窗户，或从列表选择<select id="window-list"></select></label>
+  <label><span class="wide-label">点选画面里的窗户，或从列表选择</span><span class="panel-label">选择窗户</span><select id="window-list"></select></label>
   <div class="pair"><button id="window-find">定位窗户</button><button class="editing-only" id="window-add">＋ 添加窗户</button></div>
   <fieldset id="window-form">
    <label>房间与墙面<select id="window-wall"></select></label>
@@ -416,12 +663,36 @@
 </aside>
 </main>
 <dialog id="closet-panel" aria-labelledby="closet-heading">
- <div class="closet-header"><h2 id="closet-heading">主住户的衣柜</h2><button id="closet-close" aria-label="关闭衣柜">×</button></div>
+ <div class="closet-header"><h2 id="closet-heading">主住户换装</h2><button type="button" id="closet-close" aria-label="关闭换装"><span>×</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
  <p id="closet-now" aria-live="polite"></p>
- <div id="closet-tabs" role="group" aria-label="查看收纳位置"></div>
+ <div class="closet-switch">
+   <div id="closet-tabs" role="group" aria-label="查看收纳位置"></div>
+   <div id="closet-tools" role="group" aria-label="换装工具"></div>
+  </div>
  <p id="closet-rule"></p>
- <ul id="closet-list"></ul>
+ <ul id="closet-list" aria-label="可选衣鞋和角色" aria-describedby="closet-rule"></ul>
 </dialog>
 
+<dialog id="wx-dialog" aria-labelledby="wx-name">
+ <div class="wx-title"><h2 id="wx-name">跟随真实天气</h2><button type="button" id="wx-close" aria-label="关闭">×</button></div>
+ <div id="wx-sync" hidden><span id="wx-reading"></span><button id="wx-refresh" type="button">立即刷新</button></div>
+ <form id="wx-search">
+  <label for="wx-city">搜索城市</label>
+  <div class="wx-choose"><input id="wx-city" placeholder="输入城市名称" maxlength="70" required minlength="2" autocomplete="off"><button>搜索</button></div>
+ </form>
+ <button type="button" id="wx-locate">按网络粗略定位城市</button>
+ <div id="wx-choices"></div>
+ <form id="wx-follow">
+  <div class="wx-coords">
+   <label>纬度<input id="wx-lat" type="number" step="any" min="-90" max="90" required placeholder="−90 至 90"></label>
+   <label>经度<input id="wx-lon" type="number" step="any" min="-180" max="180" required placeholder="−180 至 180"></label>
+  </div>
+  <p>可直接填写经纬度。搜索会将城市名发送给 Open-Meteo，粗略定位会通过 ipwho.is 查询当前网络出口 IP 所在城市。</p>
+  <p>启用后仅在本机保存约两位小数的坐标，每 20 分钟发送至 Open-Meteo 获取天气。手选天气或开启轮换即停止跟随并清除坐标。</p>
+  <div id="wx-message" role="status"></div>
+  <button id="wx-apply">启用跟随</button>
+ </form>
+ <small>天气数据由 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> 提供</small>
+</dialog>
 <script type="module" src="./entry.mjs"></script>
 </body></html>

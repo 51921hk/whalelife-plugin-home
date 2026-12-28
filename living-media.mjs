@@ -83,6 +83,12 @@ export function mediaRoutes(ctx,bridge){
    const people=c.people??s.talk?.people??'primaryResident';
    if(!['primaryResident','roommate','both'].includes(people))throw Error('请选择陪看角色');
    s.talk={enabled:c.enabled,mode:c.mode,seconds:c.seconds,...(c.people||s.talk?.people?{people}:{})};
+  }else if(c.op==='remove'){
+   // Older shelves can contain non-playable search pages. Allow an exact
+   // stored key to be removed even when it is no longer a video source.
+   const target=src?.page??c.source;
+   if(typeof target!=='string'||!target||!s.items.some(item=>item.source===target))throw Error('片单记录已变更');
+   s.items=s.items.filter(item=>item.source!==target);
   }else if(!src)throw Error('视频地址无效');
   else if(c.op==='add'){
    if(!i&&s.items.length>=160)throw Error('片单已满');
@@ -90,9 +96,13 @@ export function mediaRoutes(ctx,bridge){
    if(i)Object.assign(i,data);else s.items.push({...data,position:0,updated:0,finished:false});
   }else if(c.op==='progress'&&i){
    if(!Number.isFinite(c.position)||c.position<0||c.position>604800)throw Error('播放进度无效');
+   if(c.writer!==undefined||c.sequence!==undefined){
+    if(typeof c.writer!=='string'||!/^[a-f0-9-]{36}$/.test(c.writer)||!Number.isSafeInteger(c.sequence)||c.sequence<1)throw Error('播放进度序号无效');
+    if(i.writer===c.writer&&c.sequence<=i.sequence)return s;
+    i.writer=c.writer;i.sequence=c.sequence;
+   }
    Object.assign(i,{position:c.position,updated:Date.now(),finished:c.ended===true});
-  }else if(c.op==='remove'&&i)s.items=s.items.filter(x=>x!==i);
-  else throw Error('片单记录已变更');
+  }else throw Error('片单记录已变更');
   const {vision,...shelf}=s;await ctx.config.save(file,shelf);return s;
  }
  async function api(url,signal){const r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(6500)])});if(!r.ok)throw Error();const b=await r.json();if(b.code!==0)throw Error();return b.data||b.result}
@@ -121,7 +131,7 @@ export function mediaRoutes(ctx,bridge){
   try{
    if(req.method==='GET'){const params=new URL(req.url,'http://localhost').searchParams;
     if(params.has('stream'))return streams.serve(params.get('stream'),req,res,signal);
-    const source=params.get('resolve');if(!source)return reply(200,options(ctx,await load()));
+    const source=params.get('resolve');if(!source){await tail;return reply(200,options(ctx,await load()))}
     const src=videoSource(source);if(!src||!['episode','bili'].includes(src.kind))throw Error('只支持 B 站节目');
     try{return reply(200,await resolve(src,signal))}
     catch{return reply(200,{unavailable:true,url:'',reason:'节目已失效或暂时无法访问，请检查分集、重试或换片。'})}}

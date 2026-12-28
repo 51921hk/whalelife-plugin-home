@@ -7,6 +7,7 @@
 - GLTFLoader、DRACOLoader、BufferGeometryUtils、SkeletonUtils 来自同一版本的 [Three.js r160](https://github.com/mrdoob/three.js/tree/r160/examples/jsm)，按 MIT 分发。随包副本将模块导入路径调整为本地文件。
 - Draco glTF JavaScript 解码器来自 [Three.js r160 的 Draco 分发目录](https://github.com/mrdoob/three.js/tree/r160/examples/jsm/libs/draco)，原项目为 [Google Draco](https://github.com/google/draco)。Apache-2.0 许可证随包见 `web/vendor/draco-LICENSE.txt`。
 - Meshoptimizer 的解码器来自 [Three.js r160 分发的模块](https://github.com/mrdoob/three.js/blob/r160/examples/jsm/libs/meshopt_decoder.module.js)。MIT 许可证随包见 `web/vendor/meshoptimizer-LICENSE.txt`。
+- 自动减面使用 [meshoptimizer 1.0.1](https://www.npmjs.com/package/meshoptimizer/v/1.0.1) 的 meshopt_simplifier.js，随包副本仅将后缀改为 .mjs。SHA-256 为 b8fb6180d6ec894aa2a1a2b3c4415274f47e43d3f1fd5dc1c38177939f382db2，MIT 许可证见 web/vendor/meshopt_simplifier-LICENSE.txt。
 
 ## 地面与墙面贴图
 

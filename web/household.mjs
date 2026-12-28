@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {seatWithPlayer} from './player-seat.mjs';
-import {planPassage,contact,ticketTime} from './passage.mjs';
+import {planPassage,contact,ticketTime,skirtPlayer} from './passage.mjs';
 import {gardenKind,groundPose} from './garden-life.mjs';
 import {manualQuietSeconds,manualDeadline} from './home-state.mjs';
 import {itinerary,follow,pendingStops,onSharedSofa} from './resident.mjs';
@@ -58,7 +58,17 @@ export function stayRemaining(job,ms){
  job.holdUntil??=Math.round(ms+manualQuietSeconds*1000);
  return Math.max(0,(job.holdUntil-ms)/1000);
 }
-export const pairTime=(now,last)=>last?Math.min(now,last+.12):now;
+// With a first-person obstacle, only advance() has swept the path up to
+// last. Reads between frames (HUD, network, interaction) must not extrapolate
+// past that point and make a stopped resident enter the player's space.
+export const pairTime=(now,last,committed=false)=>last?Math.min(now,last+(committed?0:.12)):now;
+// A camera at eye level occupies a real foothold, even without a body
+// model. Honour the same two 28 cm radii in both directions. A resident
+// who is already close may still retreat; never move the player's camera.
+export function playerBlocks(player,from,to){
+ if(!player||!from||!to)return false;
+ return sweptDistance(from,to,player,player)<Math.min(.58,distance(from,player)-1e-7);
+}
 import {syncLooks} from './closet-rules.mjs';
 export function household(primary,update){
  let cfg,layout,objects,cabs,nav,available=[],plan,trip,pose,order,interrupted,remaining=0,last=0,nextCheck=0;
@@ -69,6 +79,26 @@ export function household(primary,update){
  const radius=()=>.466+.466*(cfg?.scale||.87);
  const baseWear=()=>({outfit:cfg.outfit,shoe:cfg.shoe});
  let playerSeat=null;
+ let playerPoint=null;
+ const waitingForPlayer=[0,0],tried=[null,null];
+ let stationary;
+ function aroundPlayer(i,t,neighbor){
+  if(!stationary||t-stationary.since<.24||t-waitingForPlayer[i]<.10)return;
+  const actor=i?{trip,pose,ticket:!!order?.ticket,elapsed:trip?.elapsed||0,scale:cfg.scale,gait:gaitFor(cfg,true),
+   extend(s){trip.length+=s;if(order?.holdUntil)order.holdUntil+=s*1000;remember()}}:primary.passage?.();
+  if(!actor?.trip)return;
+  const last=tried[i];
+  // Failed checks are retried only when there is new space to consider.
+  if(last&&last.trip===actor.trip&&distance(last,playerPoint)<.11&&
+     (!neighbor&&!last.peer||neighbor&&last.peer&&distance(last.peer,neighbor)<.35))return;
+  tried[i]={trip:actor.trip,x:playerPoint.x,z:playerPoint.z,peer:neighbor&&{x:neighbor.x,z:neighbor.z}};
+  if(skirtPlayer(nav,actor,playerPoint,neighbor,follow))waitingForPlayer[i]=0;
+ }
+ function setPlayerPoint(p){
+  playerPoint=p&&!p.stage?p:null;
+  if(!playerPoint){stationary=null;waitingForPlayer.fill(0);tried.fill(null)}
+  else if(!stationary||distance(stationary,p)>.06)stationary={x:p.x,z:p.z,since:now()};
+ }
  const others=()=>[primary.preview(),...primary.reservations()].filter(present);
  const stops=()=>[pose,...pendingStops(trip,trip?.elapsed)];
  const member={id:'roommate',name:'同住者',sample:()=>visible()?paused(1,pose):null,scale:()=>cfg?.scale??.87,ready:()=>{modelReady=true},status:v=>{modelError=v;update()}};
@@ -85,6 +115,10 @@ export function household(primary,update){
   return true;
  }
  function paused(i,p){
+  if(waitingForPlayer[i]&&now()-waitingForPlayer[i]>.28&&p?.motion==='walk'){
+   return {...p,motion:'idle',pose:'idle',kind:'blocked',label:'等你让一让',place:'',
+    waitingForPlayer:true,pace:0,effort:0,vx:0,vz:0,angular:0,blocked:true};
+  }
   if(!holds[i]||now()-holds[i].since<.32||p?.motion!=='walk'||p.yielding)return p;
   return {...p,motion:'idle',pose:'idle',kind:'blocked',room:roomAt(p.x,p.z)||'garden',
    label:'等通道让开',place:'',pace:0,effort:0,vx:0,vz:0,angular:0,blocked:true};
@@ -126,7 +160,7 @@ export function household(primary,update){
   gait:()=>gaitFor(cfg),closetBusy:()=>busy,commitDressing,
   // Status polls and pointer handlers may sample between animation frames.
   // Do not expose a future pose that the pair solver has not accepted yet.
-  sampleTime(t){return last&&modelReady&&!isSolo()&&!editing&&awake()&&!document.hidden?pairTime(t,last):t},
+  sampleTime(t){return last&&(playerPoint||modelReady&&!isSolo())&&!editing&&awake()&&!document.hidden?pairTime(t,last,!!playerPoint):t},
   target(g,life,all,cmd){
    if(isSolo()&&!playerSeat)return g;
    const other=isSolo()?[]:stops();
@@ -173,7 +207,7 @@ export function household(primary,update){
  function reset(){
   companion=false;
   trip=pose=order=interrupted=null;remaining=0;last=0;nextCheck=0;nextPass=0;queue=null;
-  holds.fill(null);previousA=null;if(!visible()||!nav)return;
+  holds.fill(null);waitingForPlayer.fill(0);previousA=null;if(!visible()||!nav)return;
   if(restore())return;
   const visiting=cfg.mode==='visit';
   let point=visiting?entry:{x:16.38,z:9.25,room:'guest',yaw:0};
@@ -190,10 +224,15 @@ export function household(primary,update){
  function setup(doc){
   if(!doc)return;
   if(layout?.revision===doc.revision)return;
-  layout=doc;objects=furnishingsForResident(doc);nav=navigator(objects);cabs=closets(objects);
+  const next=furnishingsForResident(doc);
+  const same=layout&&JSON.stringify(objects)===JSON.stringify(next);
+  layout=doc;
+  if(!same){objects=next;nav=navigator(objects);cabs=closets(objects)}
+
   cabs[0]=objects.find(o=>/衣柜|衣橱/.test(o.name)&&roomAt(o.x,o.z)==='guest')||cabs[0];
   available=houseCapabilities(doc,cabs,primary.apertures?.()||[],objects).available.filter(k=>k!=='phoneChat');
   if(!objects.some(o=>roomAt(o.x,o.z)==='guest'&&/笔记本电脑|电脑显示器|电脑桌|书桌/.test(o.name)))available=available.filter(k=>k!=='desk');
+  if(same||order?.outing)return;
   if(!pose)reset();
   else if(order){
    const prior=order;trip=null;order=null;
@@ -209,7 +248,7 @@ export function household(primary,update){
   if(updated&&typeof document!=='undefined'&&typeof CustomEvent!=='undefined')
    document.dispatchEvent?.(new CustomEvent('home:household-updated',{detail:value}));
   if(changed&&awake()&&typeof location!=='undefined'){location.reload();return}
-  if(!same)reset();
+  if(!same&&(!order?.outing||cfg.mode==='visit'))reset();
   if(layout&&!busy)update();
  }
  async function sync(){
@@ -278,7 +317,7 @@ export function household(primary,update){
    const shelf=cmd.shelf??plan?.shelf??0;
    return {...cabinetStop(cabs,cabs[shelf]?shelf:0,title),activityToken:token,dressShelf:shelf,wearPlan:plan};
   }
-  const life={activityKind:kind,activity:title,sofaMode:cmd.auto?plannedSofa(cmd):undefined,waitMeal:cmd.waitMeal,activityToken:token||kind,customId:cmd.customId,bedroom:'guest',sleep:kind==='sleep'?'asleep':'awake'};
+  const life={activityKind:kind,activity:title,sofaMode:cmd.auto?plannedSofa(cmd):undefined,waitMeal:cmd.waitMeal,activityToken:token||kind,customId:cmd.customId,motionId:cmd.motionId,bedroom:'guest',sleep:kind==='sleep'?'asleep':'awake'};
   const local=kind==='desk'?objects.filter(o=>roomAt(o.x,o.z)==='guest'):objects;
   const dest=activityTarget(life,local);
   dest.dwell=cmd.duration;
@@ -344,7 +383,7 @@ export function household(primary,update){
    syncActivity(pose,a);syncActivity(trip?.legs.at(-1)?.target,a);
    return;
   }
-  if(!start({kind:a.kind,title:a.title,waitMeal:a.waitMeal,token:a.token,wearPlan:a.wearPlan,duration:a.duration,customId:a.customId,endsAt:a.endsAt,auto:true})){
+  if(!start({kind:a.kind,title:a.title,waitMeal:a.waitMeal,token:a.token,wearPlan:a.wearPlan,duration:a.duration,customId:a.customId,motionId:a.motionId,endsAt:a.endsAt,auto:true})){
    if(!order)start({kind:'meet',title:'找主住户玩',fallback:true});
    blockedUntil.set(a.kind,now()+45);retry=now()+1;
   }
@@ -411,9 +450,24 @@ export function household(primary,update){
  }
  function advance(){
   const t=now(),elapsed=last?Math.max(0,t-last):0,dt=last?Math.max(0,pairTime(t,last)-last):0;last=t;
-  if(!pose||!visible()||!nav||!awake()||document.hidden||editing||!modelReady)return;
+  const paired=pose&&visible()&&modelReady;
+  if((!paired&&!playerPoint)||!nav||!awake()||document.hidden||editing)return;
   // Give both walkers the same clock budget *before* predicting a swept crossing.
   if(elapsed>dt)primary.delay(elapsed-dt);
+  // Freeze only the obstructed step. A solo walker and a pair use the
+  // same check; no ticket or agenda task is cancelled by a blocked gate.
+  let playerStopsMain=false;
+  if(playerPoint&&dt){
+   const next=primary.preview();
+   playerStopsMain=next?.motion==='walk'&&distance(next,playerPoint)<1.2&&
+    playerBlocks(playerPoint,contact(nav,primary.preview(-dt)),contact(nav,next));
+   waitingForPlayer[0]=playerStopsMain?waitingForPlayer[0]||t:0;
+   if(playerStopsMain){
+    primary.delay(dt);
+    aroundPlayer(0,t,paired&&present(pose)?contact(nav,pose):null);
+   }else tried[0]=null;
+  }
+  if(!paired)return;
   // The pause expires even while walking back from a courtesy sidestep.
   if(interrupted?.manual&&interrupted.holdUntil<=t*1000){
    interrupted=null;
@@ -435,6 +489,15 @@ export function household(primary,update){
    planPassage(nav,[main,guest],follow,radius());
   }
   let step=dt,haltA=false,haltB=false;
+  if(playerPoint&&dt){
+   const next=trip&&trip.elapsed<trip.length&&distance(b,playerPoint)<1.2&&follow(trip,trip.elapsed+dt);
+   if(next&&(pose.motion==='walk'||next.motion==='walk')&&playerBlocks(playerPoint,b,contact(nav,next))){
+    waitingForPlayer[1]||=t;
+    aroundPlayer(1,t,a);
+    step=0;
+    if(order?.holdUntil)order.holdUntil+=dt*1000;
+   }else {waitingForPlayer[1]=0;tried[1]=null}
+  }
   if(present(pose)&&a&&distance(a,b)<3.10){
    // A seated person's head is lower than a walking neighbour's. Use the
    // smaller seated envelope on the approach, never stack the seat contacts.
@@ -446,7 +509,7 @@ export function household(primary,update){
    const pad=Math.max(.566,threshold);
    // Never trade the swept hard guard for a predicted reservation.
    if(sweptDistance(prior,a,b,next)<pad){
-    if(distance(prior,b)>gap+1e-8){
+    if(!playerStopsMain&&distance(prior,b)>gap+1e-8){
      primary.delay(dt);p=primary.preview();a=contact(nav,p);
      haltA=p.motion==='walk'&&!p.yielding&&!p.leaving;
     }
@@ -537,6 +600,8 @@ export function household(primary,update){
  async function visit(minutes=0){
   if(editing||busy||cfg?.mode!=='visit'||cfg.visit==='leaving')return;
   const entering=cfg.visit==='away';
+  const host=primary.preview();
+  if(entering&&host&&Math.hypot(host.x-12.18,host.z-12.83)<1.5){error='玄关正在通行，请稍后再邀请。';update();return}
   if(!await save({op:'visit',minutes,visit:entering?'arriving':'leaving'}))return;
   companion=false;interrupted=null;if(entering)reset();else{order=null;visitLeg()}
   remember();update();
@@ -566,7 +631,7 @@ export function household(primary,update){
     layout?.revision!==revision||!r?.legs?.length||!r.active||order?.manual&&!order.restored&&!r.manual)return;
   const a=r.active;if(r.agenda&&(!plan||plan.date!==r.agenda.date||plan.revision<=r.agenda.revision))plan=r.agenda;
   trip={legs:r.legs,elapsed:r.elapsed,began:0,length:total(r.legs)};
-  order=r.manual?{manual:true,kind:r.legs.at(-1).target.kind,holdUntil:r.manualUntil||Date.now()+Math.min(manualQuietSeconds,r.manual)*1000}:{auto:true,kind:a.kind,title:a.title,token:a.token,duration:a.duration,customId:a.customId,endsAt:a.endsAt,notified:r.arrived!=null};
+  order=r.manual?{manual:true,kind:r.legs.at(-1).target.kind,holdUntil:r.manualUntil||Date.now()+Math.min(manualQuietSeconds,r.manual)*1000}:{auto:true,kind:a.kind,title:a.title,token:a.token,duration:a.duration,customId:a.customId,motionId:a.motionId,endsAt:a.endsAt,notified:r.arrived!=null};
   remaining=r.manual||Math.max(.01,holdTime(order)-(r.arrived||0));
   last=0;previousA=null;interrupted=null;retry=0;pose=follow(trip,trip.elapsed);
  }
@@ -586,7 +651,11 @@ export function household(primary,update){
   remaining=0;last=0;previousA=null;interrupted=null;retry=0;pose=follow(trip,trip.elapsed);update();
  }
  const ticket=()=>({id:order?.ticket,elapsed:ticketTime(trip,trip?.elapsed||0),reset:lastReset});
- return {setPlayerSeat(seat){playerSeat=seat},
+ return {setPlayerPoint,playerSeat:()=>playerSeat,setPlayerSeat(seat){
+   if(playerSeat===seat)return;
+   playerSeat=seat;document.dispatchEvent(new Event('home:player-seat'));
+  },
+  sofaReservedByPlayer:()=>playerSeat?.kind==='sofa'&&playerSeat.room==='living',
   seatClaims:()=>[...others(),...(isSolo()?[]:stops())].filter(s=>present(s)&&s.support),
   sync,remote,ticket,rejoin,joinTV,watchingTV:()=>companion&&visible()&&!editing&&!modelError,
   leaveTV(){

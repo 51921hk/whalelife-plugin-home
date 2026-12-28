@@ -24,7 +24,7 @@ const base = "/plugins/home/";
 import {hdIndex} from './web/hd-index.mjs';
 import {starterIndex} from './web/starter-index.mjs';
 const routes: Record<string,string> = {"routine-config.mjs":"routine-config.mjs","routine-panel.mjs":"routine-panel.mjs","home-state.mjs":"home-state.mjs","studio":"studio.html","preferences":"preferences.html","preferences.mjs":"preferences.mjs","sun.mjs":"sun.mjs","studio.css":"studio.css","house.mjs":"house.mjs","scene.mjs":"scene.mjs","app.mjs":"app.mjs","plan.mjs":"plan.mjs","vendor/three.mjs":"vendor/three.mjs","layout.mjs":"layout.mjs","furniture-view.mjs":"furniture-view.mjs","furniture.mjs":"furniture.mjs","furniture-images.mjs":"furniture-images.mjs"};
-for(const file of ["watch-gesture.mjs","motion-blend.mjs","motion-gestures.mjs","motion-props.mjs","routine-items.mjs","watch-frames.mjs","watch-controls.mjs","bridge-panel.mjs","household.mjs","household-panel.mjs","guest-model.mjs","roommates.mjs","passage.mjs","entry.mjs","home-runtime.mjs","model-cache.mjs","home-circuits.mjs","home-habits.mjs","zone-light.mjs","room-irradiance.mjs","touch-panel.mjs","resident.mjs","resident-activity.mjs","resident-path.mjs","resident-model.mjs","room-live.mjs","tv-browse.mjs","display-glb.mjs","display-model.mjs","texture-worker.mjs","finish-worker.mjs","display-worker.mjs","tv-panel.mjs","collision.mjs","pointer.mjs","device.mjs","television.mjs","architectural-materials.mjs","material-samples.mjs","material-panel.mjs","glb-model.mjs","glb-format.mjs","meshopt-worker.mjs","vendor/BufferGeometryUtils.mjs","vendor/DRACOLoader.mjs","vendor/GLTFLoader.mjs","vendor/SkeletonUtils.mjs","vendor/meshopt_decoder.mjs","vendor/draco_decoder.js"])routes[file]=file;
+for(const file of ["permissions.mjs","home-ui.css","watch-gesture.mjs","motion-blend.mjs","motion-gestures.mjs","motion-props.mjs","routine-items.mjs","watch-frames.mjs","watch-controls.mjs","bridge-panel.mjs","household.mjs","household-panel.mjs","guest-model.mjs","roommates.mjs","passage.mjs","entry.mjs","home-runtime.mjs","model-cache.mjs","home-circuits.mjs","home-habits.mjs","zone-light.mjs","room-irradiance.mjs","touch-panel.mjs","resident.mjs","resident-activity.mjs","resident-path.mjs","resident-model.mjs","room-live.mjs","tv-browse.mjs","display-glb.mjs","display-model.mjs","texture-worker.mjs","finish-worker.mjs","display-worker.mjs","tv-panel.mjs","collision.mjs","pointer.mjs","device.mjs","television.mjs","architectural-materials.mjs","material-samples.mjs","material-panel.mjs","glb-model.mjs","glb-format.mjs","meshopt-worker.mjs","vendor/BufferGeometryUtils.mjs","vendor/DRACOLoader.mjs","vendor/GLTFLoader.mjs","vendor/SkeletonUtils.mjs","vendor/meshopt_decoder.mjs","vendor/draco_decoder.js"])routes[file]=file;
 for (const file of ["player-talk.mjs","player-seat.mjs","first-person.css","first-person.mjs","first-walk.mjs","first-body.mjs","dialogue.mjs","dialogue.css","liquid.css","studio-shelf.mjs","journal.mjs","journal.css","home-weather.mjs","patio.mjs","weather-panel.mjs","weather.css"])routes[file]=file;
 for (const [id,{detail}] of Object.entries(surfaces)) {
   if (id==="liquid") continue; // Generated in the renderer, including its swatch.
@@ -32,13 +32,16 @@ for (const [id,{detail}] of Object.entries(surfaces)) {
     const file="surfaces/"+suffix+".webp";routes[file]=file;
   }
 }
-for (const file of ["living-panel.mjs","living-player.mjs","resident-phone.mjs","resident-stroll.mjs","agenda-panel.mjs","resident-agenda.mjs","home-period.mjs","home-light.mjs","courtyard.mjs","garden-life.mjs","door-craft.mjs","resident-expression.mjs","resident-eyes.mjs","motion-fit.mjs","resident-contact.mjs","resident-spring.mjs","resident-ground.mjs","resident-space.mjs","resident-anchor.mjs","resident-nav.mjs","resident-rig.mjs","resident-stride.mjs","model-weight.mjs","room-frame.mjs","window-panel.mjs","wardrobe.mjs","closet-panel.mjs"])routes[file]=file;
-for(const name of ['classic-guest-model','classic-resident-model','classic-resident-contact','classic-resident-rig','classic-resident-stride','wear','resident-rest','outfit-fit'])routes[name+'.mjs']=name+'.mjs';
+for (const file of ["living-panel.mjs","living-player.mjs","resident-phone.mjs","resident-stroll.mjs","agenda-panel.mjs","resident-agenda.mjs","home-period.mjs","home-light.mjs","courtyard.mjs","garden-life.mjs","street-map.mjs","door-craft.mjs","resident-expression.mjs","avatar-channels.mjs","resident-eyes.mjs","motion-fit.mjs","resident-contact.mjs","resident-spring.mjs","resident-ground.mjs","resident-space.mjs","resident-anchor.mjs","resident-nav.mjs","resident-rig.mjs","resident-stride.mjs","model-weight.mjs","room-frame.mjs","window-panel.mjs","wardrobe.mjs","closet-panel.mjs"])routes[file]=file;
+for(const name of ['precision-policy','resident-lod','classic-guest-model','classic-resident-model','classic-resident-contact','classic-resident-rig','classic-resident-stride','wear','resident-rest','outfit-fit'])routes[name+'.mjs']=name+'.mjs';
 for(let i=0;i<17;i++)for(const ext of ['webp','glb']){
  const file='wardrobe/'+i+'.'+ext;routes[file]=file;
 }
+for(const file of ['generate-lod.mjs','lod-worker.mjs','lod-build.mjs','lod-resize.mjs','lod-textures.mjs','lod-reduce.mjs','lod-pack.mjs','vendor/meshopt_simplifier.mjs'])routes[file]=file;
 for(const file of ['closet-rules.mjs','closet-fit.mjs','closet-view.mjs','fitting-room.mjs','fitting-room.css','model-rules.mjs','model-panel.mjs','model-panel.css','layer-fit.mjs','layer-spring.mjs'])routes[file]=file;
 routes['models/handset.glb']='models/handset.glb';
+routes['vista.mjs']='vista.mjs';
+for(const file of ['vista-kit.mjs','vista-homes.mjs','vista-street.mjs','vista-fence.mjs','villa.mjs','villa-roof.mjs','foliage.mjs','garden-air.mjs','celestial.mjs','sky.mjs'])routes[file]=file;
 routes['models/default.glb']='models/大肥鱼.glb';
 for(const name of ['mixamo.mjs','starter.mjs','starter-mesh.mjs'])routes[name]=name;
 routes["surfaces/window-light.rgba16"]="surfaces/window-light.rgba16.gz";
@@ -46,7 +49,10 @@ function reply(res:ServerResponse,status:number,value:unknown) {
   res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
   res.end(JSON.stringify(value));
 }
+import {installMotions} from './motion-store.ts';
+for(const file of ['first-controls.mjs','vending.mjs','vista-drinks.mjs','drink-panel.mjs','drink-menu.mjs','drink-panel.css','motion-file.mjs','custom-motion.mjs','motion-panel.mjs','motion-panel.css'])routes[file]=file;
 export function apply(ctx:Context) {
+  const motions=installMotions(ctx);
   const library=modelStore(ctx);
   // Optional fixed local files. Never publish model paths or accept arbitrary filenames.
   const localRig=(name:string)=>new URL('./data/rig/'+name+'.glb',import.meta.url);
@@ -120,7 +126,7 @@ export function apply(ctx:Context) {
       res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Cache-Control","no-cache");
       if(file.endsWith(".html"))res.setHeader("Referrer-Policy","no-referrer");
       if(file.endsWith(".html"))res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i0.hdslb.com https://i1.hdslb.com https://i2.hdslb.com; connect-src 'self' blob: data:; worker-src 'self' blob:; media-src 'self' blob: https: http:; frame-src https://player.bilibili.com; object-src 'none'; frame-ancestors 'self'; base-uri 'none'");
-      if(file==="meshopt-worker.mjs")res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'");
+      if(file==="meshopt-worker.mjs"||file==="lod-worker.mjs")res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'");
       if(route==="studio"){
         const state=await library.state();
         const classic=!state.custom&&await enabled('primary');
@@ -139,7 +145,7 @@ export function apply(ctx:Context) {
   const changed=roomChanges(ctx);
   const readLayout=furnitureRoutes(ctx,changed);
   const bridge=createBridge(ctx,guestTask);
-  const residents=createResidents(ctx,life,guestTask,bridge,readLayout);
+  const residents=createResidents(ctx,life,guestTask,bridge,readLayout,motions);
   const dialogue=createDialogue(ctx,residents.read,()=>guestTask.selected?.(false)?.persona);
   ctx.web.api(base+'dialogue',async(req,res,{signal})=>{
     let cmd;

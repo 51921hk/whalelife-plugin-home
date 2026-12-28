@@ -1,7 +1,7 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {shelf} from './studio-shelf.mjs';
 import {initialRoom} from './display-model.mjs';
-import {awake} from './home-runtime.mjs';
+import {awake,phoneLayout} from './home-runtime.mjs';
 import {weightHint,triangleCount,highFaceCount} from './model-weight.mjs';
 import {playerTable} from './player-seat.mjs';
 import {seatType} from './resident-activity.mjs';
@@ -19,6 +19,9 @@ export function editingBlocked(doc){
   !!doc.activeElement?.closest?.('input,select,textarea,[contenteditable=true],#tv-dialog video,#tv-dialog iframe');
 }
 const $=id=>document.getElementById(id);
+// A full-screen shelf would hide the result of a successful placement.
+const revealPlacement=()=>matchMedia('(max-width:779px)').matches||
+ (matchMedia(phoneLayout).matches&&matchMedia('(pointer:coarse) and (max-height:550px)').matches);
 const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const options=(select,rows,selected)=>{select.replaceChildren(...rows.map(row=>new Option(row.name,row.id)));select.value=selected};
 const clampSize=(n,asset,angle=0,pitch=0,roll=0)=>Math.round(Math.min(maxItemSize(asset,angle,pitch,roll),Math.max(.1,n))*100)/100;
@@ -27,7 +30,23 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  let layout=initialLayout(),ready=false,busy=false,reading=0,category='',assetId='',selected='',draft=null,drag=null,pending=false,refreshNotice='';
  let editing=false;
  let popupId="",press=null;
- const tv=television(tvView);
+ const inRoom=(item,other)=>roomAt(item.x,item.z)===roomAt(other.x,other.z);
+ const assetFor=i=>layout.assets.find(a=>a.id===i.assetId);
+ const tv=television({...tvView,editing:()=>editing,feedback:actions.playerFeedback,sit(id){
+  const screen=layout.items.find(i=>i.id===id);
+  if(!screen||editing||busy)return '请先结束编辑或等待家具同步。';
+  const sofa=layout.items.find(i=>inRoom(i,screen)&&seatType(assetFor(i)?.name)==='sofa');
+  if(!sofa)return '电视所在的房间没有可用沙发。';
+  return actions.sitPlayer(sofa.id);
+ }});
+ $('first-tv').onclick=()=>{
+  const seat=layout.items.find(i=>i.id===tvView.player?.()?.seat);
+  if(!seat||editing)return;
+  const screens=layout.items.filter(i=>inRoom(i,seat)&&isTelevision(i,assetFor(i)));
+  const item=screens.find(i=>i.id===tv.roomId())||screens[0];
+  if(!item){actions.playerFeedback('这里没有电视，请到有电视的房间坐下。');return}
+  tv.inspect(item,assetFor(item));
+ };
  let nudging=false,nudge=null,picking=false;
  const viewport=document.querySelector('.viewport');
  const focusRoom=()=>viewport.focus({preventScroll:true});
@@ -241,7 +260,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
  $('place-item').onclick=()=>{
   const asset=layout.assets.find(a=>a.id===assetId);if(!asset||picking)return;
   const item=newItem(asset);
-  void commit({type:'place',...item},()=>{selected=item.id;if(matchMedia('(max-width:779px)').matches)open(false);focusRoom()});
+  void commit({type:'place',...item},()=>{selected=item.id;if(revealPlacement())open(false);focusRoom()});
  };
  async function chooseSpot(moving,onSurface=false){
   if(!editing||!ready||busy||picking||draft||drag)return;
@@ -253,7 +272,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
    const point=await choosePosition(asset,item,moving,onSurface);
    if(!point){open(true);return}
    const ok=await commit({...item,type:moving?'transform':'place',x:point.x,z:point.z,...(onSurface?{y:point.y,surfaceId:point.supportId}:{})},()=>{selected=item.id});
-   if(!ok||!matchMedia('(max-width:779px)').matches)open(true);
+   if(!ok||!revealPlacement())open(true);
    if(ok)focusRoom();
   }finally{picking=false;drain()}
  }
@@ -410,6 +429,7 @@ export function furniture(onPaint,groundDelta,choosePosition,tvView,onLayout=()=
   cancelControl();
  });
  function dismiss(){popupId='';$('quick-turn').hidden=true}
+ $('quick-close').onclick=()=>{dismiss();focusRoom()};
  document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()});
  if(channel)channel.onmessage=e=>{if(e.data>layout.revision)void refresh()};
  window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});

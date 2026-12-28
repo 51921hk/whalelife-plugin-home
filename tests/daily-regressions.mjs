@@ -22,8 +22,8 @@ const rest={x:16,z:9,motion:'idle',pose:'idle',room:'guest',kind:'idle',wear:{ou
 const view=(pose,activity)=>describe('primary',capture(pose),'scene',{},television(),'',null,Date.now(),activity);
 async function ask(snapshot){
  let tool;
- registerHomeNow({tools:{registerTransient:def=>tool=def}},()=>snapshot);
- return (await tool.run({scope:'now'},{})).content;
+ registerHomeNow({sessions:{current:async()=>'live'},tools:{registerTransient:def=>tool=def}},()=>snapshot);
+ return (await tool.run({scope:'now'},{id:'live',channel:'web',permission:'ask',personaId:'owner'})).content;
 }
 
 test('01 | cancelling a blocked route clears its movement, destination and task, even at night',()=>{

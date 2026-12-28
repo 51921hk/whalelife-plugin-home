@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {capture,describe,duration,novelTitle,television} from '../web/home-state.mjs';
 import {createResidents} from '../residents.mjs';
-import {applyReceiver,sign,unpack} from '../bridge-peer.ts';
+import {registerHomeNow,applyReceiver,sign,unpack} from '../bridge-peer.ts';
 import {Readable} from 'node:stream';
 import {randomBytes} from 'node:crypto';
 
@@ -37,8 +37,8 @@ test('Only the paired persona can read the companion, never the primary or a sta
  t.mock.timers.enable({apis:['Date'],now:1737100000000});
  const pair={role:'receiver',key:randomBytes(32).toString('hex'),persona:'paired'};
  let handler,tool;
- await applyReceiver({config:{read:async()=>pair},web:{api:(_,h)=>handler=h},tools:{registerTransient:d=>tool=d}});
- const query=async(id='paired')=>(await tool.run({},{personaId:id})).content;
+ await applyReceiver({sessions:{current:async()=>'live'},config:{read:async()=>pair},web:{api:(_,h)=>handler=h},tools:{registerTransient:d=>tool=d}});
+ const query=async(id='paired')=>(await tool.run({},{id:'live',channel:'web',permission:'ask',personaId:id})).content;
  assert.equal((await query()).available,false);
  const publish=async p=>{
   const packet=sign(pair.key,'request',{op:'presence',persona:'paired',snapshot:p});
@@ -58,7 +58,7 @@ test('Only the paired persona can read the companion, never the primary or a sta
 test('Scene lease, offline progression, arrival hold, scene restore, idle timeout and last activity',async t=>{
  t.mock.timers.enable({apis:['Date'],now:1737100000000});
  let prompt='',saved={},query,request;
- const ctx={signal:new AbortController().signal,tools:{registerTransient:d=>{query=d.run}},
+ const ctx={sessions:{current:async()=>'live'},signal:new AbortController().signal,tools:{registerTransient:d=>{query=d.run}},
   config:{read:async()=>saved,save:async(_,v)=>{saved=structuredClone(v)}},effect(){},
   web:{api:(_,h)=>request=h,page(){}}};
  const read={token:'read',duration:480,kind:'phoneRead',title:'手机看书'},counts=[];
@@ -84,7 +84,7 @@ test('Scene lease, offline progression, arrival hold, scene restore, idle timeou
   primary:{...sofa,support:null,watchTV:false,age:1,handset:'phoneRead',activityToken:'read',label:'手机看书'},companion:sofa,
   media:video,page:'书页',lamps:'auto',lights:{living:false},period:'night'};
  await api.command(sample);
- const result=await query({},{});
+ const result=await query({},{id:'live',channel:'web',permission:'ask',personaId:'owner'});
  assert.equal(result.receipt,null);assert.equal(result.content.action,'用手机看小说');
  assert.deepEqual(result.content.others,['companion']);
  assert.equal(prompt.includes('旅行'),false);
@@ -105,4 +105,20 @@ test('Scene lease, offline progression, arrival hold, scene restore, idle timeou
  assert.ok(saved.views[0].previous);
  assert.equal(saved.views[0].previous.kind,'phoneRead');
  assert.ok(!JSON.stringify(saved).includes('pixels'));
+});
+
+test('No private read on a missing identity, background turn, rejected lookup, cancelled query or stale origin',async()=>{
+ for(const api of ['register','registerTransient']){
+  let tool,reads=0,lookups=0;
+  const cancel=new AbortController(),web={channel:'web',id:'a',permission:'ask',personaId:'mine'};
+  const dm={...web,channel:'qq',peer:'10000',sender:'10000'};
+  registerHomeNow({sessions:{current:async()=>web.id},tools:{[api]:t=>tool=t}},()=>{reads++;return null},'mine',undefined,
+   async()=>{if(++lookups===1)throw Error('offline');cancel.abort();return true});
+  for(const s of [{},{...web,permission:'off'},{...web,id:'b'},{...web,personaId:''},{...web,personaId:'other'},
+   {...web,origin:{plugin:'guest'}},{...dm,sender:' '},{...dm,peer:''},dm,{...dm,signal:cancel.signal}]){
+   const reply=await tool.run({},s),v=reply.content||reply;
+   assert.equal(v.available,false);assert.equal(v.localTime,undefined);assert.equal(v.room,undefined);
+  }
+  assert.equal(reads,0);assert.equal(lookups,2);
+ }
 });

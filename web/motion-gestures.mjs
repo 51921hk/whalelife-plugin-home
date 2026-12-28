@@ -62,7 +62,7 @@ export function gestures(template,random=Math.random){
   const dt=previous==null?0:clamp(time-previous,0,.12);previous=time;
   let next=usingPhone(p)?'phone':p.entryAction||p.kind;
   if(p.motion==='walk'||p.motion==='lie')next='';
-  else if(p.waitMeal)next='';
+  else if(p.waitMeal||p.motionId)next='';
   else if(p.watchTV&&capture?.requested==='talk'&&!p.handset)next='speak';
   else if(capture?.slot==='procedural'&&['stretch','wave'].includes(capture.requested))next=capture.requested;
   else if(readsBook(p)&&(next==='desk'||!timing[next]))next='read';

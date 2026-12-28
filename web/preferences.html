@@ -2,7 +2,8 @@
 <html data-home-state="ready" lang="zh-CN">
 <head><link rel="icon" href="data:,">
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>设置 · WhaleLife 家</title><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./model-panel.css"><link rel="stylesheet" href="./fitting-room.css"><link rel="stylesheet" href="./liquid.css">
+ <title>设置 · WhaleLife 家</title><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./model-panel.css"><link rel="stylesheet" href="./fitting-room.css"><link rel="stylesheet" href="./liquid.css"><link rel="stylesheet" href="./motion-panel.css">
+ <link rel="stylesheet" href="./journal.css"><link rel="stylesheet" href="./home-ui.css">
 </head>
 <body class="preferences-shell">
 <header class="head">
@@ -10,15 +11,30 @@
  <div class="actions"><a id="returnStudio" href="./studio">返回全屋</a></div>
 </header>
 <main class="settings">
- <section id="model-library" class="hm hm-library" aria-label="模型管理">
-  <div class="hm-top"><div><div class="hm-eye">我的家　 /　住户设置</div><h1>模型管理</h1></div>
-   <div class="hm-actions"><button id="hm-help">查看使用说明书</button><button id="hm-closet">我的衣柜</button><button id="hm-add" class="hm-primary">＋ 添加模型</button></div>
+ <nav id="settings-tabs" aria-label="设置分类">
+  <a href="#model-library" aria-label="住户造型"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>住户造型</a>
+  <a href="#motion-library" aria-label="自定义动作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="15" cy="4" r="2"/><path d="m4 12 3-4 5-1 3 5 5 1m-8-6-3 7 5 3 1 4m-6-7-2 4-5 2"/></svg><span class="pref-wide">自定义动作</span><span class="pref-short">动作库</span></a>
+  <a href="#whale-link" aria-label="连接与权限"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.5 2.5 5-5"/></svg><span class="pref-wide">连接与权限</span><span class="pref-short">连接权限</span></a>
+  <a href="#sun-card" aria-label="实时日照"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>实时日照</a>
+ </nav>
+ <section id="model-library" class="hm hm-library" aria-label="住户造型">
+  <div class="hm-top"><div><div class="hm-eye">主住户与同住者</div><h1>住户造型</h1></div>
+   <div class="hm-actions"><button id="hm-help">使用说明</button><button id="hm-closet">自定义衣鞋</button><button id="hm-add" class="hm-primary">＋ 添加模型</button></div>
   </div>
+  <p class="model-tip"><span class="pref-wide">整套角色用「添加模型」，单件衣服和鞋子用「自定义衣鞋」。要改变自己的形象，请回到全屋打开「第一视角 → 玩家形象」。</span><span class="pref-short">自己的形象可在全屋「第一视角 → 玩家形象」中修改。</span></p>
   <div class="hm-roles" id="hm-roles"></div>
   <div class="hm-top hm-small"><strong>角色库 <span id="hm-count"></span></strong><span>模型保存在本机，切换后全屋自动刷新</span></div>
   <div id="hm-rows"></div><div class="hm-message" id="hm-message" role="status"></div>
  </section>
- <section class="card suncard" aria-labelledby="sunTitle">
+ <section id="motion-library" class="hm hm-library" aria-labelledby="mo-title">
+  <div class="hm-top">
+   <div><div class="hm-eye">本机动作库</div><h1 id="mo-title">自定义动作</h1></div>
+   <div class="hm-actions"><button id="mo-refresh">刷新</button><button id="mo-add" class="hm-primary" disabled>＋ 导入动作</button></div>
+  </div>
+  <p>预览并保存后，可直接创建活动，选好住户和时间再加入今天。</p>
+  <div id="mo-rows"></div><div id="mo-status" role="status">正在读取本机动作库…</div>
+ </section>
+ <section id="sun-card" class="card suncard" aria-labelledby="sunTitle">
   <div class="card-head"><h1 id="sunTitle">实时日照</h1><span id="phase"></span></div>
   <time id="time">--:--:--</time><div id="date"></div>
   <figure class="solar">
@@ -34,27 +50,84 @@
   <p id="sunState"></p><p class="note">随设备本地时间变化，每天 06:00–18:00 模拟日照。</p>
  </section>
  <section class="card" id="guest-profile">
-  <div class="card-head"><h1>同住者</h1><span>住户设置</span></div>
+  <div class="card-head"><h1>同住者设置</h1><span>造型与身高</span></div>
   <form id="guest-form">
-   <label for="guest-path">同住者造型</label><select id="guest-path"></select><p class="note">也可以通过上方模型管理修改。不改变做客和常住模式。</p>
+   <label for="guest-path">同住者造型</label><select id="guest-path"></select><p class="note">居住方式在全屋「住户」中修改。</p>
    <label for="guest-scale">同住者身高比例　<output id="guest-height"></output></label>
    <input type="range" id="guest-scale" min="72" max="104" step="1" value="87">
    <button id="guest-save" disabled>保存住户设置</button>
    <p role="status" id="guest-saved"></p>
   </form>
  </section>
- <section id="whale-link" class="card">
-  <div class="card-head"><h1>同住者 WhaleLife 连接</h1><span id="link-state" role="status">检查中…</span></div>
+ <section id="permissions" class="card" aria-labelledby="rights-title">
+  <div class="card-head"><h1 id="rights-title">连接与权限</h1></div>
+  <div id="permission-controls"></div>
+  <a id="link-open" class="link-mobile" href="#whale-link">设置同住者的独立连接<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+ </section>
+ <section id="whale-link" class="card" aria-labelledby="link-title">
+  <div class="card-head">
+   <h1 id="link-title"><span class="pref-wide">同住者 WhaleLife 连接</span><span class="link-mobile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-4-2 2.5-2.5a4.25 4.25 0 0 1 6 6L17 13m-4 4-2.5 2.5a4.25 4.25 0 1 1-6-6L7 11"/></svg>同住者独立连接</span></h1>
+   <a id="link-back" class="link-mobile" href="#permissions" aria-label="返回连接与权限"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>连接权限</a>
+   <span id="link-state" role="status">正在读取连接设置…</span>
+   <button type="button" id="link-retry" hidden>重新读取</button>
+  </div>
   <form id="link-form">
-   <label class="link-flag"><input type="checkbox" id="link-on"> 连接同住者的独立实例</label>
-   <label class="link-flag"><input type="checkbox" id="link-daily"> 同步日常活动与做客进出</label>
-   <label class="link-address">本机实例地址<input id="link-address" type="url" required spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:9401"></label>
-   <label>同住者的人格<select id="link-persona"></select></label>
-   <label>独立会话<select id="link-session"></select></label>
-   <p class="note">只连接已配对的本机实例。离线时保留 3D 活动，消息不会补发。双人自主对话可在「住户」中开启。</p>
-   <div class="actions"><button type="button" id="link-test">测试连接</button><button class="primary" id="link-save">保存连接</button></div>
+   <div class="link-switches">
+    <label class="link-flag"><input type="checkbox" role="switch" id="link-on" disabled>连接同住者的独立实例</label>
+    <label class="link-flag"><input type="checkbox" role="switch" id="link-daily" disabled>同步日常活动与做客进出</label>
+   </div>
+   <label class="link-address">本机实例地址<input id="link-address" type="url" required spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="url" aria-describedby="link-help" placeholder="http://127.0.0.1:9401" disabled></label>
+   <label class="link-persona">同住者的人格<select id="link-persona" disabled></select><small class="link-mobile link-full" aria-hidden="true"></small></label>
+   <label class="link-session">独立会话<select id="link-session" disabled></select><small class="link-mobile link-full" aria-hidden="true"></small></label>
+   <p class="note" id="link-help">只连接已配对的本机实例。离线时保留 3D 活动，消息不会补发。双人自主对话可在「住户」中开启。</p>
+   <div class="actions">
+    <button type="button" id="link-test" disabled><svg class="link-mobile" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>测试连接</button>
+    <button class="primary" id="link-save" type="submit" disabled><svg class="link-mobile" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>保存连接</button>
+   </div>
+   <div id="link-feedback" class="link-mobile" role="status"></div>
   </form>
  </section>
 </main>
+<dialog id="mo-editor" class="hm hm-modal" aria-labelledby="mo-heading">
+ <header class="hm-top"><div><div class="hm-eye">本机动作库　 /　 原地预览</div><h2 id="mo-heading">导入自定义动作</h2></div><button id="mo-close" type="button">关闭</button></header>
+ <div class="mo-grid">
+  <div class="mo-viewport">
+   <div class="mo-stage">
+    <div id="mo-ghost">
+     <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><g stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="3"><circle cx="45" cy="18" r="6"/><path d="M47 33l-7 15 15 8 6 15M40 48l-9 13-15 1M64 37l-9 7-8-11-12-3-11 8"/><path d="M15 75h57" opacity=".35"/></g></svg>
+     <p>选择动画文件，查看住户动作</p>
+    </div>
+    <div id="mo-view"></div>
+    <div id="mo-details"></div>
+   </div>
+   <div class="mo-transport"><button id="mo-preview" disabled>试播</button>
+    <input id="mo-time" aria-label="预览播放进度" type="range" min="0" max="1" step="0.001" value="0" disabled>
+    <button id="mo-angle" disabled>正面</button>
+   </div>
+  </div>
+  <div class="mo-options">
+   <label id="mo-file-wrap">本机动作文件<input type="file" id="mo-file" accept=".glb,model/gltf-binary"></label>
+   <label id="mo-clip-wrap" hidden>动画片段<select id="mo-clip"></select></label>
+   <label>预览住户<select id="mo-role"><option value="primary">主住户</option><option value="companion">同住者</option></select></label>
+   <label>动作名称<input id="mo-name" type="text" maxlength="32" autocomplete="off" placeholder="例如，向邻居挥手"></label>
+   <div class="mo-pair">
+    <label>姿态类别<select id="mo-category"><option value="standing">站立互动</option><option value="leisure">休闲坐姿</option></select></label>
+    <label>播放方式<select id="mo-mode"><option value="loop">循环</option><option value="once">单次</option></select></label>
+   </div>
+   <div class="mo-help"><strong>文件与骨骼要求</strong>
+    <p>内嵌数据的 GLB 2.0，≤ 32 MiB。片段 0.1–180 秒，FLOAT 四元数旋转，LINEAR 或 STEP 插值。</p>
+    <p>至少一条变化的 Spine、Head、Neck 或左右 Arm / ForeArm / Hand 轨道，支持 mixamorig: 前缀。Y 向上，正面朝 +Z，建议 T / A 静息姿势。每条轨道最多 12,000 帧，合计最多 90,000 帧。</p>
+    <p>仅保留上身旋转。脚步、位移与入座交给住户原动作。请预览正侧面并检查衣袖。</p>
+    <small class="mo-local">仅保存在本机 WhaleLife / home-motions 目录，不上传或随插件发行。两位住户都能使用。</small>
+   </div>
+  </div>
+ </div>
+ <footer>
+  <span role="status" id="mo-message"></span>
+  <div class="hm-actions"><button id="mo-retry" hidden>重新加载</button><button id="mo-save" class="hm-primary" disabled>保存动作</button></div>
+ </footer>
+ <small>只保存在本机 WhaleLife / home-motions 目录，不上传第三方或随插件发行。两位住户均可使用。</small>
+</dialog>
 <script type="module" src="./preferences.mjs"></script>
+<script type="module" src="./motion-panel.mjs"></script>
 </body></html>

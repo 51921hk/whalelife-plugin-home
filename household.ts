@@ -17,6 +17,11 @@ export function household(ctx:Context,rhythm?:any,library=modelStore(ctx)){
  const plan=agendaService(dir,'companion',rhythm,'companion');
  const vitals=companionClock(dir,plan);
  plan.route(ctx,vitals,root+'guest-agenda');
+ const finishVisit=registerHouseholdRoutes(ctx,library);
+ return Object.assign(()=>activityView(plan.current().active),{plan,read:library.read,vitals,finishVisit,selected:library.selected,look:library.look});
+}
+// Every household mutation, including background visit completion, uses this queue.
+export function registerHouseholdRoutes(ctx:Context,library:ReturnType<typeof modelStore>){
  let queue=Promise.resolve();
  const read=library.read;
  const json=(res,status,value)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(value))};
@@ -46,7 +51,10 @@ export function household(ctx:Context,rhythm?:any,library=modelStore(ctx)){
     if(route==='garment'){
      if(!n||!params.has('revision'))throw Error('请先检查版型并试穿。');
      await clothing.upload(c,info,bytes);
-    }else await library.upload(c,bytes,info);
+    }else{
+     if(info?.op==='lod-add'&&params.get('revision')!==String(c.revision))throw Error('请刷新模型库后重新添加精度档。');
+     await library.upload(c,bytes,info,signal);
+    }
     json(res,200,c);
    });
    queue=save.catch(()=>{});await save;
@@ -69,6 +77,9 @@ export function household(ctx:Context,rhythm?:any,library=modelStore(ctx)){
     await library.complete();return json(res,200,c);
    }else if(cmd.op==='model'){
     assignModel(c,cmd.path,cmd.primary===true?'primary':'companion',cmd.scale);
+   }else if(['lod-select','lod-remove','lod-auto'].includes(cmd.op)){
+    await library.changeLod(c,cmd,signal);
+    return json(res,200,c);
    }else if(['delete','enable','edit'].includes(cmd.op)){
     editModel(c,cmd);
     if(cmd.op==='delete')removed.push(...dropClosets(c,cmd.id));
@@ -106,5 +117,5 @@ export function household(ctx:Context,rhythm?:any,library=modelStore(ctx)){
   });
   queue=work.then(()=>{},()=>{});return work;
  }
- return Object.assign(()=>activityView(plan.current().active),{plan,read,vitals,finishVisit,selected:library.selected,look:library.look});
+ return finishVisit;
 }

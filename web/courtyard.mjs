@@ -1,11 +1,10 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import * as T from './vendor/three.mjs';
 
-import {yard,porch,posts,deck,bench} from './garden-life.mjs';
+import {plantings} from './foliage.mjs';
+import {yard,porch,posts,deck,bench,beds} from './garden-life.mjs';
 export {yard,porch};
 // Elliptical planting pockets: tree, edge shrubs, and broken limestone mulch.
-const beds=[[-1.14,-1.03,1.07,1.03,true],[20.85,-1.00,1.12,.95,false],
- [20.86,13.63,1.09,1.17,true],[-.92,14.77,1.21,.34,false]];
 const tau=Math.PI*2;
 function random(seed){
  return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -44,9 +43,9 @@ export function gardenMap(){
   }
   g.restore();
  }
- for(let i=0;i<172;i++)spot(rand()*25-2.6,rand()*17.8-2.4,.38+rand()*2,.26+rand()*1.2,i%3?'#868f66':'#f8dfad',.055+rand()*.12);
+ for(let i=0;i<172;i++)spot(yard.x+rand()*yard.w,yard.z+rand()*yard.d,.38+rand()*2,.26+rand()*1.2,i%3?'#868f66':'#f8dfad',.055+rand()*.12);
  for(let i=0;i<17500;i++){
-  const x=rand()*25-2.6,z=rand()*17.8-2.4;
+  const x=yard.x+rand()*yard.w,z=yard.z+rand()*yard.d;
   if(x>0&&x<19.8&&z>0&&z<12.36)continue;
   g.fillStyle=i%2?'#646e4728':'#fff7d949';
   g.fillRect(x,z,.012+rand()*.03,.012+rand()*.018);
@@ -131,85 +130,74 @@ function geometryBatch(group,name,material,projection='stone'){
  return {vertex,triangle,slab,finish};
 }
 
-function plant(leaves,wood){
- const rand=random(29931);
- const ball=new T.IcosahedronGeometry(1,2),p=ball.attributes.position;
- const point=new T.Vector3(),n=new T.Vector3(),col=new T.Color(),axis=new T.Vector3();
- const shades=[0x79896b,0x657757,0x96a284],tips=[0x93a176,0x879368,0xa8b088];
- function branch(a,b,w,t){
-  const dir=new T.Vector3().subVectors(b,a).normalize();
-  const u=new T.Vector3().crossVectors(dir,new T.Vector3(0,0,1)).normalize(),v=new T.Vector3().crossVectors(dir,u);
-  for(let i=0;i<8;i++){
-   const end=(j,c,r)=>c.clone().addScaledVector(u,Math.cos(j*tau/8)*r).addScaledVector(v,Math.sin(j*tau/8)*r);
-   const l=end(i,a,w),r=end(i+1,a,w),h=end(i,b,t),s=end(i+1,b,t);
-   wood.triangle(l,r,h,0x836345);wood.triangle(h,r,s,0x836345);
-  }
- }
- function lobe(x,y,z,rx,ry,rz,tone,bloom=false){
-  const phase=rand()*7;
-  const radius=n=>1+.115*Math.sin(5*n.x+3*n.y+phase)*Math.cos(5*n.z+phase)+.044*Math.sin(8*n.y+4*n.x);
-  // Continuous radial displacement at coincident vertices prevents cracks on the ico seams.
-  for(let i=0;i<p.count;i++){
-   n.fromBufferAttribute(p,i);
-   const f=radius(n);
-   point.set(x+n.x*rx*f,y+n.y*ry*f,z+n.z*rz*f);
-   const k=.79+.26*n.y+.09*Math.cos(phase+n.z*6)+.08*Math.sin(11*n.x+6*n.y+phase)*Math.sin(n.z*11);
-   n.set(n.x/rx,n.y/ry,n.z/rz).normalize();
-   leaves.vertex(point,tone,n,k);
-  }
-  // Small three-dimensional sprays break the outline. No camera-facing leaf cards.
-  const count=Math.ceil(rx*ry*410);
-  for(let i=0;i<count;i++){
-   const a=rand()*tau,h=rand()*1.44-.48,q=Math.sqrt(1-h*h);
-   n.set(Math.sin(a)*q,h,Math.cos(a)*q);
-   const f=radius(n)-.038,size=.022+rand()*.035;
-   const origin=new T.Vector3(x+rx*n.x*f,y+ry*h*f,z+rz*n.z*f);
-   axis.set(Math.cos(a),0,-Math.sin(a));
-   const along=new T.Vector3().crossVectors(n,axis).multiplyScalar(size*.67);
-   const ridge=origin.clone().addScaledVector(n,.67*size);
-   const left=origin.clone().addScaledVector(axis,-size),right=origin.clone().addScaledVector(axis,size);
-   const top=origin.clone().add(along),bottom=origin.clone().sub(along);
-   col.set(bloom&&rand()<.065?0xe3d8ad:tips[i%3]).multiplyScalar(.7+.2*rand()+.15*h);
-   leaves.triangle(left,bottom,ridge,col,.8);leaves.triangle(bottom,right,ridge,col,.9);
-   leaves.triangle(right,top,ridge,col);leaves.triangle(top,left,ridge,col,.94);
-  }
- }
+function plant(group,sky){
+ const rand=random(29931),plants=plantings(8312);
+ const shades=[0x79896b,0x657757,0x93a371];
  for(const [x,z,r] of shrubs()){
   const h=r*(1.18+rand()*.35);
-  lobe(x,-.2+h*.48,z,r,h*.54,r*.84,shades[Math.floor(rand()*3)],true);
-  for(let j=0;j<4;j++){
-   const a=j*tau/4+rand();
-   lobe(x+Math.sin(a)*r*.59,-.2+h*(.36+rand()*.35),z+Math.cos(a)*r*.51,r*.51,r*.47,r*.5,shades[j%3],true);
-  }
+  plants.crown([x,-.179+h*.48,z],r,h*.53,r*.86,shades[Math.floor(rand()*3)],true);
  }
- for(const [x,z,,,tree] of beds){
-  if(!tree)continue;
-  const foot=new T.Vector3(x,-.215,z),fork=new T.Vector3(x+.075,.54,z-.055);
-  branch(foot,fork,.085,.057);
-  for(let i=0;i<6;i++){
-   const a=i*2.4+.4,spread=i===5?.075:.39+rand()*.24;
-   const apex=new T.Vector3(x+spread*Math.cos(a),i===5?1.53:1.02+rand()*.37,z+spread*Math.sin(a));
-   const elbow=fork.clone().lerp(apex,.56);elbow.y-=.12;
-   branch(fork,elbow,.035,.023);branch(elbow,apex,.025,.012);
-   lobe(apex.x,apex.y,apex.z,.36,.315,.345,shades[i%3]);
-   for(let j=0;j<4;j++){
-    const b=a+j*1.54;
-    const tip=apex.clone().add(new T.Vector3(Math.cos(b)*.26,.21*rand()-.06,Math.sin(b)*.24));
-    branch(elbow,tip,.014,.005);
-    lobe(tip.x,tip.y,tip.z,.195,.18,.196,shades[(i+j)%3]);
+ for(const [x,z,,,tree] of beds)if(tree)plants.tree([x,-.215,z],2.05);
+ return plants.mount(group,sky,true);
+}
+
+// Raised cut stones follow the four straight grass margins and the rounded
+// corners. Keep the narrow dark joints and return the last tread to the gate.
+function edging(batch){
+ const r=yard.r-.172,rand=random(8401),V=(x,y,z)=>new T.Vector3(x,y,z);
+ const colors=[0xe0cbae,0xdcc6a8,0xdec8ab,0xe4d3bb];
+ const pick=()=>colors[Math.floor(rand()*colors.length)];
+ for(let k=0;k<4;k++){
+  const x=yard.x+(k===0||k===3?yard.w-yard.r:yard.r),z=yard.z+(k<2?yard.d-yard.r:yard.r);
+  const span=(k%2?yard.d:yard.w)-2*yard.r;
+  const n=Math.round(span/.735),s=span/n;
+  for(let j=0;j<n;j++){
+   const u=yard.x+yard.r+j*s,v=yard.z+yard.r+j*s;
+   if(k===0&&u<12.98&&u+s>11.35)continue;
+   if(k%2)batch.slab(x+(k===1?-r:r)-.048,v+.006,.096,s-.012,-.219,-.191,.011,pick(),.005,1);
+   else batch.slab(u+.006,z+(k===0?r:-r)-.048,s-.012,.096,-.219,-.191,.011,pick(),.005,1);
+  }
+  // Radial segments overlap the stone lip, not the rectangular walk surface.
+  for(let j=0;j<8;j++){
+   const at=(t,m,y)=>{
+    const a=(k*8+t)*tau/32;
+    return V(x+Math.cos(a)*m,y,z+Math.sin(a)*m);
+   };
+   const a=j+.024,b=j+.976,c=pick(),y=-.191;
+   const A=at(a,r-.048,y),B=at(a,r+.048,y),C=at(b,r+.048,y),D=at(b,r-.048,y);
+   batch.triangle(A,D,C,c);batch.triangle(A,C,B,c);
+   for(const [p,q] of [[B,C],[D,A]]){
+    const l=p.clone().setY(-.219),h=q.clone().setY(-.219);
+    batch.triangle(l,p,q,c,.75);batch.triangle(l,q,h,c,.75);
    }
   }
  }
- ball.dispose();
+ for(const [x,z,w,d] of beds){
+  for(let j=0;j<62;j++){
+   const a=tau*(j+rand()*.35)/62,scale=.8+.19*rand();
+   const u=x+w*scale*Math.cos(a),v=z+d*scale*Math.sin(a),s=.016+.034*rand();
+   const top=V(u,v>17.46?-.188:-.196+.023*rand(),v),c=pick();
+   const p=i=>V(u+s*Math.cos(tau*i/5+a),-.205,v+.77*s*Math.sin(tau*i/5+a));
+   for(let i=0;i<5;i++)batch.triangle(top,p(i+1),p(i),c,.76+.22*rand());
+  }
+ }
+}
+
+function stud(batch,x,z,y){
+ const center=new T.Vector3(x,y+.00065,z);
+ const p=i=>new T.Vector3(x+.005*Math.cos(tau*i/6),y+.0003,z+.005*Math.sin(tau*i/6));
+ for(let i=0;i<6;i++)batch.triangle(center,p(i+1),p(i),0x705338,.75+i*.04);
 }
 
 // Keep pools on opaque surfaces. The yard has no light objects, alpha planes or animation loop.
-function wash(material,night,drift){
+function wash(material,night,drift,weather,permeable,lawn,field){
  material.onBeforeCompile=shader=>{
   shader.uniforms.gardenNight=night;shader.uniforms.gardenDrift=drift;
+  shader.uniforms.gardenSky=weather;
+  shader.uniforms.borderField=field;
   shader.vertexShader='varying vec3 gardenPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\ngardenPos = position;');
-  shader.fragmentShader='varying vec3 gardenPos; uniform float gardenNight; uniform float gardenDrift;\n'+
+  shader.fragmentShader='varying vec3 gardenPos; uniform sampler2D borderField; uniform vec3 gardenSky; uniform float gardenNight; uniform float gardenDrift;\n'+
    shader.fragmentShader.replace('#include <emissivemap_fragment>',`
    #include <emissivemap_fragment>
    vec2 q=gardenPos.xz;
@@ -218,10 +206,42 @@ function wash(material,night,drift){
    diffuseColor.rgb*=1.0-(1.0-gardenNight)*.048*smoothstep(-.9,1.1,a+b);
    float pool=0.0;
    ${posts.map(([x,z])=>'pool+=exp2(-3.85*dot(q-vec2('+x+','+z+'),q-vec2('+x+','+z+')));').join('\n')}
+   vec3 facing=normal*mat3(viewMatrix);
+   vec2 entry=vec2(abs(q.x-12.18)-.97,q.y-12.74);
+   pool+=.34*exp2(-1.42*dot(entry,entry));
+   float grain=.5+.25*sin(dot(q,vec2(26.,-13.)))+.25*sin(dot(q,vec2(14.,24.)));
+   if(gardenSky.z>.0){
+    vec2 border=texture2D(borderField,(q-vec2(9.9,7.7))/64.+.5).rg;
+    pool+=.36*gardenSky.z*border.g;
+    diffuseColor.rgb*=1.-.36*border.r*gardenSky.z;
+   }
+   ${lawn?`
+   // Irregular bands of pea gravel below the stepping stones, over the
+   // baked lawn. No additional surfaces in the visitor's walk corridor.
+   vec2 p=q*41.;
+   vec2 g=floor(p);
+   vec3 seed=fract(g.xyx*vec3(.1031,.1030,.0973));
+   seed+=dot(seed,seed.yzx+33.33);
+   float tone=fract((seed.x+seed.y)*seed.z);
+   float path=1.-smoothstep(.49,.68,abs(q.x-12.18)+.076*(tone-.5));
+   float lip=smoothstep(13.77,13.91,q.y);
+   float grit=smoothstep(.45,.5,length(fract(p)-.5));
+   diffuseColor.rgb*=vec3(.64,.77,.50)*(.89+.15*tone);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.32,.97,1.29)*(.65+.84*tone-.36*grit),path*lip);
+   `:''}
+   float cover=gardenSky.y*smoothstep(.23,.84,facing.y+.27*(grain-.5));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.91,.98),cover*.88);
+   totalEmissiveRadiance+=vec3(.115,.166,.254)*cover*gardenNight;
+   ${permeable?'':`
+   float wet=gardenSky.x*max(.0,facing.y)*(.71+.28*grain);
+   roughnessFactor-=.36*wet;
+   diffuseColor.rgb*=1.-.21*wet;
+   totalEmissiveRadiance+=vec3(.045,.079,.146)*wet*pow(1.-max(.0,dot(normal,normalize(vViewPosition))),2.);
+   pool*=1.+.24*wet;`}
    totalEmissiveRadiance+=vec3(.58,.275,.075)*pool*gardenNight*gardenNight*(.35+diffuseColor.rgb);
   `);
  };
- material.customProgramCacheKey=()=>'yard-wash-v1';
+ material.customProgramCacheKey=()=>lawn?'yard-grass-v2':permeable?'yard-bed-v2':'yard-wash-v2';
 }
 // Keep the original shadow catcher, with a rounded falloff just beyond the rim.
 // Low sunlight still casts its full shadow on the deck and the paving.
@@ -243,7 +263,7 @@ export function shadowCatcher(){
  plane.rotation.x=-Math.PI/2;plane.position.set(x+w/2,-.37,z+d/2);plane.receiveShadow=true;
  return plane;
 }
-export function buildCourtyard(palette,paint){
+export function buildCourtyard(palette){
  const group=new T.Group();group.name='courtyardGroup';
  const night={value:0},drift={value:0};
  function surface(map){
@@ -251,27 +271,46 @@ export function buildCourtyard(palette,paint){
    metalness:0,roughness:.95,envMapIntensity:.11});
  }
  const limestone=surface(palette.finish('stone').map),oak=surface(palette.finish('oak').map);
- const grass=surface(paint?paint('yard',gardenMap):gardenMap()),leaf=surface(),metal=surface(),glow=surface();
- for(const m of [limestone,oak,grass])wash(m,night,drift);
+ // The immutable starter pack contains a 25 × 17.8 m contact map.
+ // Reprojecting it over a different footprint would expose the dark
+ // underside of the house, deck and steps in the middle of the lawn.
+ const grass=surface(gardenMap()),metal=surface(),glow=surface();
+ const weather={value:new T.Vector3()},field={value:null};
+ for(const m of [limestone,oak,grass,metal])wash(m,night,drift,weather,m===grass,m===grass,field);
  glow.emissive.set('#ffd59a');glow.emissiveIntensity=0;
  const base=geometryBatch(group,'limestone',limestone),lawn=geometryBatch(group,'lawn',grass,'grass');
  const timber=geometryBatch(group,'deck',oak),side=geometryBatch(group,'return',oak,'long');
- const shrubs=geometryBatch(group,'foliage',leaf),bronze=geometryBatch(group,'branches and posts',metal);
+ const bronze=geometryBatch(group,'studs and posts',metal);
  const lamps=geometryBatch(group,'opal glass',glow);
  const {x,z,w,d,r}=yard;
  base.slab(x+.045,z+.045,w-.09,d-.09,-.369,-.323,r-.045,0xbfae9d,.016,14);
  base.slab(x,z,w,d,-.325,-.206,r,0xfff8e8,.036,14);
  lawn.slab(x+.112,z+.112,w-.224,d-.224,-.213,yard.y,r-.112,0xffffff,.003,14);
+ edging(base);
  for(const [i,[sx,sz,sw,sd,top,radius]] of porch.entries())
   base.slab(sx,sz,sw,sd,-.211,top,radius,0xfff7e8,i<2?.014:.005,6);
+ // Recessed bronze nosing on each riser, below the actual walking plane.
+ for(const [sx,sz,sw,sd,top] of porch.slice(0,2)){
+  base.slab(sx+.065,sz+sd-.003,sw-.13,.006,top-.06,top-.042,.002,0xac8b66,.001,1);
+  base.slab(sx+.064,sz+sd-.004,sw-.128,.009,top-.043,top-.039,.002,0xe5d0ac,.001,1);
+ }
  for(const [index,[sx,sz,sw,sd]] of deck.entries()){
   const long=index===0,batch=long?side:timber;
   batch.slab(sx,sz,sw,sd,-.208,-.123,.02,0x98745a);
   const span=(long?sw:sd)-.09,count=Math.round(span/.148),pitch=span/count;
   for(let i=0;i<count;i++){
    const s=.045+i*pitch,p=pitch-.008;
-   batch.slab(sx+(long?s:.04),sz+(long?.04:s),long?p:sw-.08,long?sd-.08:p,-.129,-.09,.006,
-    [0xfff9eb,0xf7eddf,0xf1e5d4,0xfff4e4][i%4],.003,1);
+   // Break joints over alternating joists; countersunk fixings at both ends.
+   const spanEnd=(long?sd:sw)-.04,breaks=[.04];
+   for(let k=[1.11,2.06,.63,1.39][i%4];k<spanEnd-.5;k+=2.5)breaks.push(k);
+   breaks.push(spanEnd);
+   for(let j=1;j<breaks.length;j++){
+    const a=breaks[j-1]+.003,b=breaks[j]-.003;
+    batch.slab(sx+(long?s:a),sz+(long?a:s),long?p:b-a,long?b-a:p,-.129,-.09,.006,
+     [0xfff9eb,0xf7eddf,0xf1e5d4,0xfff4e4][(i+j)%4],.003,1);
+    for(const run of [a+.048,b-.048])for(const off of [s+.022,s+p-.022])
+     stud(bronze,sx+(long?off:run),sz+(long?run:off),-.09);
+   }
   }
   for(const edge of [0,1]){
    batch.slab(sx+edge*(sw-.04),sz,.04,sd,-.19,-.094,.006,0xc1a78c,.004,1);
@@ -280,19 +319,37 @@ export function buildCourtyard(palette,paint){
  }
  // One simple slatted seat at the shaded end, clear of the window and doorway.
  for(const s of [-.62,.62])timber.slab(.19+s,13.045,.099,.393,-.091,.301,.014,0xbc9473);
- for(let i=0;i<4;i++)timber.slab(bench.x-bench.w/2,bench.z-.227+i*.116,bench.w,.104,.295,bench.seatY,.014,0xe6c197,.007);
- plant(shrubs,bronze);
+ for(let i=0;i<4;i++){
+  timber.slab(bench.x-bench.w/2,bench.z-.227+i*.116,bench.w,.104,.295,bench.seatY,.014,0xe6c197,.007);
+  for(const s of [-.62,.62])stud(bronze,bench.x+s,bench.z-.175+i*.116,bench.seatY);
+ }
  for(const [u,v,y] of posts){
   const part=(batch,w,h,k,tint)=>batch.slab(u-w/2,v-w/2,w,w,y+h,y+k,.014,tint,.004);
-  part(bronze,.208,0,.032,0x4e4338);part(bronze,.145,.025,.344,0x675546);
-  part(bronze,.172,.317,.345,0x9d7953);part(lamps,.145,.345,.456,0xfff2cd);
-  part(bronze,.176,.456,.48,0x514334);
+  part(bronze,.208,0,.032,0x4e4338);part(bronze,.171,.029,.054,0x72604e);
+  part(bronze,.143,.052,.344,0x594a3e);
+  part(bronze,.153,.065,.074,0x9d7953);part(bronze,.153,.3,.307,0x9d7953);
+  part(bronze,.172,.317,.341,0x453931);part(bronze,.15,.341,.348,0x9d7953);
+  // A recessed opal diffuser, two open louvres and four projecting uprights.
+  part(lamps,.111,.348,.451,0xfff2cd);
+  for(const a of [-1,1])for(const b of [-1,1])
+   bronze.slab(u+a*.067-.006,v+b*.067-.006,.012,.012,y+.34,y+.453,.002,0x725536,.001,1);
+  for(const h of [.377,.412])part(bronze,.152,h,h+.007,0x5f5041);
+  part(bronze,.189,.451,.468,0x514334);part(bronze,.154,.466,.48,0x76624b);
  }
- for(const b of [base,lawn,timber,side,shrubs,bronze,lamps])b.finish();
- // Sample the breeze only on an existing static pass. No invalidation, RAF or timer.
+ for(const b of [base,lawn,timber,side,bronze,lamps])b.finish();
+ const snow={value:0},windClock={value:0},wetRoad={value:0};
+ const foliage=plant(group,{snow,lanterns:night,windClock,wetRoad});
+ // Reuse the scene clock. The ground only drifts on existing static passes.
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  group.children[0].onBeforeRender=()=>{drift.value=reduced.matches?0:performance.now()*.000057};
- return {group,daylight(day){
+ function wind(seconds,sky='sun'){
+  windClock.value=reduced.matches||!Number.isFinite(seconds)?0:Math.max(0,seconds);
+  wetRoad.value=sky.rain??+(sky==='rain');
+ }
+ return {group,dispose:foliage.dispose,wind,daylight(day,sky='sun',border,eye=0){
+  snow.value=sky.snow??+(sky==='snow');
+  weather.value.set(sky.rain??+(sky==='rain'),snow.value,border?eye:0);
+  field.value=border||null;
   night.value=1-day;
   glow.emissiveIntensity=2.2*night.value*night.value;
  }};

@@ -62,6 +62,14 @@ html[data-welcome="1"] #home-curtain .home-loading{visibility:hidden}
 .hm-upload>.hm-preview{min-height:148px;min-width:136px;font-size:13px;background-color:#e6ecdf}
 .hm-upload canvas{width:125px;height:132px}
 .hm-upload .hm-angles button{padding:3px 6px}
+.hm-upload .hm-closeup{background-image:none}
+.hm-upload .hm-closeup canvas{border-radius:12px}
+.hm-upload:has(.hm-channels:not(:empty)){flex-wrap:wrap;justify-content:center}
+.hm-upload>div:has(>.hm-channels:not(:empty)){min-width:0;flex:1 1 128px}
+.hm-channels{color:var(--hm);font-size:12px}
+.hm-editor .hm-channels label:not(.hm-file){margin-top:8px;font-size:12px}
+.hm-editor .hm-channels select.hm-expression{font:inherit;font-weight:400;min-height:32px;margin:3px 0 0;padding:4px 8px;cursor:pointer}
+.hm-dynamics{margin-top:6px;text-wrap:pretty}
 .hm-meta{white-space:pre-line;overflow-wrap:anywhere;margin-top:6px;font-size:12px}
 .hm-editor form label:not(.hm-file){display:block;margin:14px 0 0;font-size:13px;font-weight:600;color:#34584b}
 .hm-editor label.hm-file{margin:0;position:relative;font-size:13px}
@@ -113,4 +121,323 @@ body:has(#model-library) .settings #whale-link{grid-column:1/-1}
  .hm-editor footer{bottom:-19px;position:sticky;background:#fffef9;padding-bottom:18px}
  .hm-editor .hm-upload{flex-wrap:wrap;justify-content:center}
  .hm-other{padding:17px}
+}
+
+/* The studio and preferences share the help, import and character forms.
+   Give the contents their own scroll area so actions stay within reach. */
+@media(max-width:850px),(pointer:coarse) and (max-width:980px) and (max-height:550px){
+ body:is(.preferences-shell,.studio-shell) dialog.hm-modal:is(.hm-guide,.hm-editor,.hm-confirm,#mo-editor):modal{
+  --hp:clamp(11px,3.7vw,17px);--hy:10px;--hm:#155e56;--edge:#245c5226;--dim:#48655f;
+  --hfill:linear-gradient(145deg,#208278,#10645e);
+  --hspace:max(9px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+  --vspace:max(9px,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px));
+  width:min(var(--hwidth,620px),100vw - 2 * var(--hspace));max-width:none;max-height:calc(100dvh - 2 * var(--vspace));
+  padding:var(--hpad,0);overflow:var(--hoverflow,hidden);overscroll-behavior:contain;overflow-wrap:anywhere;
+  background:linear-gradient(150deg,#fbfefd,#edf6f3);color:#183d3b;border-radius:22px
+ }
+ dialog.hm-modal:is(.hm-guide,.hm-editor,.hm-confirm,#mo-editor) :is(button,.hm-file){
+  min-height:44px;min-width:44px;max-width:100%;padding:7px 12px;touch-action:manipulation;
+  white-space:normal;font-size:14px;font-weight:550;border-radius:13px;color:var(--hm);background:white;border:1px solid var(--edge)
+ }
+ dialog.hm-modal:is(.hm-guide,.hm-editor,.hm-confirm,#mo-editor) button.hm-primary{
+  color:white;background:var(--hfill);border-color:transparent
+ }
+ dialog.hm-modal:is(.hm-guide,.hm-editor,.hm-confirm,#mo-editor) h2{
+  margin:0;font:650 19px/1.4 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#183d3b
+ }
+ dialog.hm-editor:modal,.preferences-shell #mo-editor:modal{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto
+ }
+ html[data-welcome="1"]:not([data-home-state=sleeping]) dialog.hm.hm-editor[open]{display:grid!important}
+ dialog.hm-modal:is(.hm-editor,#mo-editor)>:is(header,footer){
+  margin:0;padding:var(--hy) var(--hp);gap:10px;flex-wrap:nowrap;background:#fbfefd;border-color:var(--edge)
+ }
+ dialog.hm-modal:is(.hm-editor,#mo-editor)>header{border-bottom:1px solid var(--edge)}
+ dialog.hm-modal:is(.hm-editor,#mo-editor)>header .hm-eye{display:none}
+ dialog.hm-modal:is(.hm-editor,#mo-editor)>header button{flex:none}
+ dialog.hm-modal:is(.hm-editor,#mo-editor)>footer{
+  position:static;border-top:1px solid var(--edge);font-size:13px
+ }
+ dialog.hm-modal:is(.hm-editor,#mo-editor) :is(.hm-columns,.mo-grid){
+  min-width:0;min-height:0;margin:0;padding:var(--hp);gap:14px;overflow:auto;
+  overscroll-behavior:contain;scroll-padding:10px;scrollbar-width:thin;grid-template-columns:minmax(0,1fr);align-items:start
+ }
+ dialog.hm-modal:is(.hm-editor,#mo-editor) :is(.hm-message,#mo-message){
+  min-width:0;max-height:12dvh;overflow:auto;scrollbar-width:thin;line-height:1.5
+ }
+ dialog.hm-modal:is(.hm-editor,#mo-editor) :is(.hm-message[data-bad=true],#mo-message[data-error=true]){color:#933e2c}
+ dialog.hm-editor footer .hm-message:empty{display:none}
+ dialog.hm-editor footer [data-do=submit]{flex:none}
+ dialog.hm-editor footer .hm-message:empty+button{width:100%}
+ dialog.hm-editor .hm-upload{
+  display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1fr);gap:10px;padding:9px;
+  border-radius:17px;background:#edf7f4;border:1px dashed #7aaea3
+ }
+ dialog.hm-editor .hm-upload>.hm-preview{
+  min-width:0;min-height:112px;width:100%;padding:4px;gap:4px;line-height:1.6;
+  background:radial-gradient(ellipse at 50% 82%,#f7fbf8,#d3eae3);color:#406a62
+ }
+ dialog.hm-editor .hm-preview:not(:has(canvas))::before{
+  content:"";display:block;width:32px;height:32px;background:#547d75;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2'/%3E%3C/svg%3E") center/contain no-repeat
+ }
+ dialog.hm-editor .hm-upload>div{min-width:0}
+ dialog.hm-editor .hm-meta{font-size:13px}
+ dialog.hm-editor label.hm-file{
+  width:100%;min-height:46px;text-align:center;padding-inline:5px;font-size:14px;background:white;border-color:#99c8bd
+ }
+ dialog.hm-editor .hm-file input{height:100%;min-height:44px}
+ dialog.hm-editor .hm-upload:has(canvas){grid-template-columns:minmax(152px,1fr) minmax(0,1fr)}
+ dialog.hm-editor .hm-preview canvas{width:min(100%,140px);height:auto;aspect-ratio:16/17;object-fit:contain}
+ dialog.hm-editor .hm-angles{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));width:100%;margin:0;gap:3px}
+ dialog.hm-editor .hm-angles button{padding-inline:0;font-size:13px;background:#ffffff90;border-color:transparent}
+ dialog.hm-editor .hm-angles button[aria-pressed=true]{background:var(--hfill);color:#fff}
+ dialog.hm-editor form label:not(.hm-file){margin-top:12px;font-size:14px;color:#234e48}
+ dialog.hm-editor em{display:inline-block;padding:0 6px;font-size:12px;line-height:1.65;color:#774e27;background:#fff0d2;border-radius:7px}
+ dialog.hm-editor form :is(input,select):not([type=file],[type=range]),dialog.hm-editor .hm-channels select.hm-expression{
+  min-width:0;min-height:44px;max-width:100%;margin-top:4px;border-radius:12px;
+  font-family:inherit;font-weight:400;font-size:16px;line-height:1.45;
+  color:#214540;background:#fff;border:1px solid #bfd6d0;padding:8px 10px
+ }
+ dialog.hm-editor input[type=range]{margin:0;min-height:44px;accent-color:#18766a}
+ dialog.hm-editor output{font-weight:500;color:#12675b;font-variant-numeric:tabular-nums}
+ dialog.hm-editor details{border:1px solid var(--edge);background:#fff;border-radius:13px;padding:2px 12px;margin-top:6px}
+ dialog.hm-editor details[open]{padding-bottom:12px}
+ dialog.hm-editor summary{min-height:44px;font-size:14px;font-weight:600;color:var(--hm);padding:11px 0}
+ dialog.hm-editor details[open] summary{border-bottom:1px solid var(--edge)}
+ dialog.hm-editor details p{font-size:13px}
+ dialog.hm-editor details input[type=file]{display:block;min-height:46px;width:100%;font-size:14px;text-overflow:ellipsis}
+ dialog.hm-editor details input::file-selector-button{
+  min-height:44px;background:#e3f2ef;border:0;border-radius:10px;padding:6px 12px;margin-right:9px;color:var(--hm)
+ }
+ dialog.hm-editor .hm-columns section{padding:14px;border:1px solid var(--edge);background:#ffffffc9}
+ dialog.hm-editor .hm-columns h3{font-size:15px;margin:0 0 7px}
+ dialog.hm-editor .hm-columns li:last-child{margin-bottom:0}
+ /* Only the five help topics scroll. Preserve the welcome art and the next/close button. */
+ dialog.hm-guide:modal{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0}
+ dialog.hm-guide aside{padding:14px var(--hp);background:linear-gradient(115deg,#e1f2ea,#f8f0d9)}
+ dialog.hm-guide aside h2{margin-top:3px}
+ dialog.hm-guide .hm-eye{color:#426c63;letter-spacing:.05em}
+ dialog.hm-guide aside p{display:none}
+ dialog.hm-guide .hm-house{width:114px;left:auto;right:7px;bottom:-4px}
+ dialog.hm-guide section{padding:0;display:grid;min-height:0;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+ dialog.hm-guide section h2{grid-area:1/1;padding:12px 0 10px var(--hp);font-size:17px}
+ dialog.hm-guide section .hm-eye{grid-area:1/2;align-self:center;padding-right:var(--hp);font-size:12px}
+ dialog.hm-guide ol{grid-column:1/-1;margin:0;padding:0 var(--hp);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ dialog.hm-guide li{gap:10px;border-color:var(--edge);padding-block:12px}
+ dialog.hm-guide li b{font:600 13px/26px system-ui,sans-serif;color:var(--hm);background:#dcefe9;min-width:30px;height:26px;text-align:center;border-radius:9px}
+ dialog.hm-guide li p{font-size:14px;line-height:1.65}
+ dialog.hm-guide footer{grid-column:1/-1;margin:0;padding:var(--hy) var(--hp);background:#fbfefd}
+ dialog.hm-guide footer button{width:100%}
+ dialog.hm-confirm:modal{--hwidth:410px;--hpad:var(--hp);--hoverflow:auto}
+ dialog.hm-confirm footer{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px;padding-top:12px}
+ dialog.hm-confirm footer button.hm-danger{background:#fff1ea;color:#903a28;border:1px solid #e9b8a8}
+}
+@media(max-width:370px){
+ dialog.hm-editor .hm-upload:has(canvas){grid-template-columns:minmax(0,1fr)}
+ dialog.hm-editor .hm-upload:has(canvas) .hm-preview{padding:4px 8px}
+ dialog.hm-editor .hm-upload:has(canvas) .hm-preview canvas{width:104px}
+ dialog.hm-editor .hm-meta{font-size:12px}
+}
+@media(max-width:850px) and (max-height:550px),(pointer:coarse) and (max-width:980px) and (max-height:550px){
+ body:is(.studio-shell,.preferences-shell) dialog.hm-modal:is(.hm-guide,.hm-editor,#mo-editor):modal{
+  --hp:12px;--hy:6px;width:min(860px,100vw - 2 * var(--hspace))
+ }
+ dialog.hm-guide aside{padding-block:9px}
+ dialog.hm-guide section h2{padding-block:9px}
+}
+@media(min-width:510px) and (max-width:850px) and (max-height:550px),(min-width:510px) and (max-width:980px) and (max-height:550px) and (pointer:coarse){
+ dialog.hm-guide:modal{grid-template-columns:minmax(135px,27%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ dialog.hm-guide aside{padding:20px 12px}
+ dialog.hm-guide .hm-house{width:95%;bottom:0}
+ dialog.hm-editor .hm-columns{padding-block:8px}
+ dialog.hm-editor .hm-columns form{display:grid;gap:8px 14px;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);align-items:start}
+ dialog.hm-editor .hm-upload{grid-row:1/4;grid-column:1;align-self:start;align-content:center}
+ dialog.hm-editor form>label:not(.hm-file){grid-column:2;margin-top:0}
+ dialog.hm-editor form details{grid-column:1/-1;margin:0}
+}
+@media(min-width:510px) and (max-width:720px) and (max-height:550px){
+ dialog.hm-editor .hm-upload:has(canvas){grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:5px;padding:6px}
+ dialog.hm-editor .hm-upload:has(canvas) .hm-preview{display:contents}
+ dialog.hm-editor .hm-preview canvas{width:100%;max-height:clamp(74px,100dvh - 220px,130px)}
+ dialog.hm-editor .hm-angles{grid-area:2/1/3/-1}
+}
+
+/* Precision is a property of one character, shared by both resident slots. */
+.preferences-shell #hm-rows .hm-row>[data-do=lod],.hm-editor .hm-upload [data-do=lod]{
+ min-height:44px;font-size:14px;gap:8px;padding:6px 12px;border-radius:13px;
+ color:#14655b;background:#e4f5ef;border:1px solid #bfdfd5
+}
+.hm-editor .hm-upload [data-do=lod]{width:100%}
+.preferences-shell #hm-rows [data-do=lod]::after,.hm-editor [data-do=lod]::after{
+ content:'';width:7px;height:7px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg)
+}
+@media(max-width:850px),(pointer:coarse) and (max-width:980px) and (max-height:550px){
+ .preferences-shell :is(.hm-modal,#journal) :is(.hm-angles,.hm-level-pick) button{padding-inline:0;white-space:nowrap}
+ .preferences-shell .settings #hm-rows .hm-row:has([data-do=lod]){grid-template-columns:auto minmax(0,1fr) auto}
+ .preferences-shell #hm-rows .hm-row>[data-do=lod]{padding-inline:8px;font-size:13px;gap:5px}
+}
+dialog.hm-lod:modal{
+ --gap:16px;--py:12px;--edge:#1f544a26;--dim:#48655f;--hm:#125f56;
+ --side:max(9px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+ --ends:max(9px,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px));
+ max-width:none;width:min(716px,100vw - 2 * var(--side));max-height:calc(100dvh - 2 * var(--ends));
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+ background:linear-gradient(145deg,#fbfefd,#edf6f3);color:#183d3b;overflow:hidden;
+ padding:0;border-radius:22px;overscroll-behavior:contain
+}
+dialog.hm-lod [hidden]{display:none}
+dialog.hm-lod :is(header,footer){
+ padding:var(--py) var(--gap);gap:8px;flex-wrap:nowrap;margin:0;background:#fbfefd
+}
+dialog.hm-lod header{border-bottom:1px solid var(--edge)}
+dialog.hm-lod header>div{min-width:0}
+dialog.hm-lod h2{font:650 20px/1.35 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;margin:0}
+dialog.hm-lod .hm-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog.hm-lod :is(button,.hm-file){
+ font:550 14px/1.4 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+ min-width:44px;min-height:44px;border-radius:13px;
+ background:white;border-color:var(--edge);color:var(--hm);padding:7px 13px;touch-action:manipulation
+}
+dialog.hm-lod header button{flex:none}
+dialog.hm-lod .hm-lod-body{
+ padding:var(--gap);display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);
+ min-height:0;overflow:auto;gap:var(--gap);overscroll-behavior:contain;scrollbar-width:thin
+}
+dialog.hm-lod .hm-preview{
+ background:radial-gradient(ellipse at 50% 80%,#f7fbf8,#d8ece6);
+ min-height:0;padding:8px 6px;gap:6px;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto;
+ justify-items:center;grid-template-columns:minmax(0,1fr)
+}
+dialog.hm-lod .hm-lod-empty{display:grid;place-content:center;justify-items:center;gap:12px;color:var(--hm);width:100%;height:100%;cursor:pointer}
+dialog.hm-lod .hm-lod-empty::before{
+ content:'';width:52px;height:52px;border-radius:16px;background-color:#fff9;
+ background-image:linear-gradient(#44887e,#44887e),linear-gradient(#44887e,#44887e);
+ background-size:20px 2px,2px 20px;background-repeat:no-repeat;background-position:center
+}
+dialog.hm-lod .hm-preview canvas{
+ width:100%;height:100%;object-fit:contain;min-height:0;max-height:260px
+}
+dialog.hm-lod .hm-angles{margin:0;gap:5px;display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));width:min(100%,214px)}
+dialog.hm-lod .hm-angles button{border:0;background:#ffffffab;padding:4px}
+dialog.hm-lod .hm-angles button[aria-pressed=true]{color:white;background:#166d62}
+dialog.hm-lod .hm-levels{display:flex;flex-direction:column;gap:14px;min-width:0}
+dialog.hm-lod button.hm-auto{
+ display:flex;gap:9px;padding:6px 11px;text-align:left;white-space:normal;box-shadow:none
+}
+dialog.hm-lod .hm-auto b{white-space:nowrap}
+dialog.hm-lod .hm-auto small{font-size:13px;line-height:1.4;font-weight:400;text-wrap:balance}
+dialog.hm-lod .hm-auto span{
+ margin-left:auto;flex:none;width:38px;height:22px;border-radius:14px;padding:3px;background:#80968f
+}
+dialog.hm-lod .hm-auto span::before{
+ content:'';display:block;width:16px;height:16px;border-radius:50%;background:white;box-shadow:0 1px 3px #153e3533
+}
+dialog.hm-lod button.hm-auto:disabled{opacity:1;background:#ffffff7d;color:var(--dim)}
+dialog.hm-lod .hm-auto:disabled span{background:#c2d3cd}
+dialog.hm-lod button.hm-auto[aria-checked=true]{background:#e2f5ef;border-color:#9bcac1}
+dialog.hm-lod .hm-auto[aria-checked=true] span{background:#127468}
+dialog.hm-lod .hm-auto[aria-checked=true] span::before{transform:translateX(16px)}
+dialog.hm-lod .hm-level-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+dialog.hm-lod .hm-level-pick button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 4px;min-width:0}
+dialog.hm-lod .hm-level-pick b{font-size:16px}
+dialog.hm-lod .hm-level-pick small{font-size:12px}
+dialog.hm-lod .hm-level-pick button[aria-pressed=true],dialog.hm-lod :is(.hm-primary,.hm-primary:hover){
+ background:linear-gradient(145deg,#208278,#10645e);color:white;border-color:transparent
+}
+dialog.hm-lod .hm-level-pick [aria-pressed=true] small{color:#e5fff8}
+dialog.hm-lod .hm-lod-info{display:grid;gap:5px;overflow-wrap:anywhere}
+dialog.hm-lod .hm-lod-info strong{font-size:16px}
+dialog.hm-lod .hm-lod-info p{text-wrap:balance}
+dialog.hm-lod .hm-lod-info p,dialog.hm-lod .hm-message{font-size:14px;line-height:1.6}
+dialog.hm-lod .hm-message:empty{display:none}
+dialog.hm-lod footer:has(>:not([hidden])){justify-content:end}
+dialog.hm-lod footer:not(:has(>:not([hidden]))){display:none}
+dialog.hm-lod .hm-file{position:relative;cursor:pointer}
+dialog.hm-lod .hm-file input{height:100%}
+dialog.hm-lod .hm-danger{background:#fff3ee;color:#9b432f;border-color:#edcabf}
+dialog.hm-lod .hm-primary:disabled{background:#e2f0eb;color:#26665b;opacity:1}
+dialog.hm-lod[inert] footer{opacity:.55}
+@media(max-width:559px){
+ dialog.hm-lod:modal{--gap:12px;--py:8px}
+ dialog.hm-lod .hm-levels{display:contents}
+ dialog.hm-lod .hm-lod-body{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(5,auto)}
+ dialog.hm-lod .hm-auto{grid-row:1}
+ dialog.hm-lod .hm-level-pick{grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ dialog.hm-lod .hm-level-pick button{padding:7px 1px;gap:0}
+ dialog.hm-lod .hm-level-pick b{font-size:15px}
+ dialog.hm-lod .hm-preview{height:clamp(134px,36dvh,284px)}
+ dialog.hm-lod footer>:is(.hm-file,.hm-primary){flex:1}
+}
+@media(min-width:440px) and (max-height:550px){
+ dialog.hm-lod:modal{--gap:10px;--py:5px}
+ dialog.hm-lod .hm-lod-body{grid-template-columns:minmax(0,39fr) minmax(0,61fr);grid-template-rows:auto}
+ dialog.hm-lod .hm-levels{display:flex;gap:7px}
+ dialog.hm-lod button.hm-auto{padding:2px 7px;gap:6px}
+ dialog.hm-lod header>div{display:flex;align-items:center;gap:10px}
+ dialog.hm-lod h2{flex:none;font-size:18px}
+ dialog.hm-lod .hm-level-pick{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ dialog.hm-lod .hm-level-pick button{padding:5px 1px;gap:0}
+ dialog.hm-lod .hm-preview{height:clamp(156px,100dvh - 151px,272px);padding-block:4px}
+ dialog.hm-lod .hm-lod-info{gap:2px}
+ dialog.hm-lod .hm-level-pick b,dialog.hm-lod .hm-lod-info strong{font-size:15px}
+ dialog.hm-lod .hm-lod-info p,dialog.hm-lod .hm-message{font-size:13px;line-height:1.5}
+}
+
+@media(min-width:440px) and (max-height:355px){
+ dialog.hm-lod:modal{--gap:8px;--py:3px}
+ dialog.hm-lod .hm-levels{gap:4px}
+ .preferences-shell :is(.hm-modal,#journal) .hm-levels :is(.hm-level-pick button,button.hm-auto){padding-block:2px}
+ dialog.hm-lod .hm-lod-info p,dialog.hm-lod .hm-message{line-height:1.35}
+}
+@media(max-width:439px) and (max-height:550px){
+ dialog.hm-lod:modal{--gap:7px;--py:5px}
+ dialog.hm-lod .hm-preview{height:clamp(116px,100dvh - 360px,188px)}
+ dialog.hm-lod .hm-lod-info{gap:3px}
+ dialog.hm-lod .hm-message,dialog.hm-lod .hm-lod-info p{font-size:13px;line-height:1.4}
+}
+dialog.hm-lod .hm-progress{display:grid;gap:11px;width:min(100%,205px);color:var(--hm);overflow-wrap:anywhere}
+dialog.hm-lod .hm-progress progress{width:100%;height:10px;accent-color:#127468}
+dialog.hm-lod .hm-preview[data-compare]{position:relative}
+dialog.hm-lod .hm-preview[data-compare]::before{
+ content:'结果';position:absolute;top:7px;left:7px;font-size:12px;border-radius:9px;
+ background:#fffbdc;color:#59481c;padding:4px 7px;pointer-events:none
+}
+dialog.hm-lod .hm-preview[data-compare=original]::before{content:'原版';background:#ffffffdf;color:#125f56}
+dialog.hm-lod button[data-do=lod-compare][aria-pressed=true]{color:#125f56;background:#e2f5ef;border-color:#9bcac1}
+@media(max-width:439px){
+ dialog.hm-lod footer:has([data-do=lod-compare]:not([hidden])) button{padding-inline:6px}
+ dialog.hm-lod footer button[data-do=lod-compare]{flex:1}
+}
+
+dialog.hm-lod .hm-preview button[data-do=lod-zoom]{
+ position:absolute;right:3px;top:3px;padding:0 8px;min-width:46px;
+ color:#105d54;background:#ffffffdf;border:1px solid #125f561a;font-size:13px
+}
+dialog.hm-lod .hm-preview[data-compare] canvas{cursor:zoom-in}
+dialog.hm-lod.hm-zoom:modal{
+ height:min(680px,100dvh - 2 * var(--ends));width:min(594px,100vw - 2 * var(--side));
+ grid-template-rows:minmax(0,1fr) auto
+}
+dialog.hm-lod.hm-zoom :is(header,.hm-levels){display:none}
+dialog.hm-lod.hm-zoom .hm-lod-body{grid-template: minmax(0,1fr) / minmax(0,1fr);padding:6px;overflow:hidden}
+dialog.hm-lod.hm-zoom .hm-preview{height:100%;padding-block:4px}
+dialog.hm-lod.hm-zoom .hm-preview canvas{max-height:100%;cursor:zoom-out}
+
+dialog.hm-lod .hm-lod-mode:not([hidden]){
+ display:flex;align-items:center;gap:8px;min-width:0;padding-left:10px;
+ background:white;border-radius:12px;border:1px solid var(--edge);
+ color:var(--hm);font-weight:600;font-size:14px;white-space:nowrap
+}
+dialog.hm-lod .hm-lod-mode select{
+ border:0;margin:0;padding:4px 2px;flex:1;min-width:0;min-height:44px;
+ color:#183d3b;background:transparent;font:400 16px/1.4 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+ cursor:pointer;text-align-last:right
+}
+dialog.hm-lod .hm-lod-mode:focus-within{outline:2px solid #16766c;outline-offset:1px}
+dialog.hm-lod .hm-lod-info p{white-space:pre-line;text-wrap:pretty;font-variant-numeric:tabular-nums}
+dialog.hm-lod .hm-lod-info{min-width:0}
+@media(min-width:440px) and (max-height:355px){
+ dialog.hm-lod .hm-lod-mode:not([hidden]){gap:4px;padding-left:6px;font-size:13px}
+ dialog.hm-lod .hm-lod-info strong{font-size:14px;letter-spacing:-.15px}
 }

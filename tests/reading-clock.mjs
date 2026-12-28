@@ -56,7 +56,7 @@ test('Only the reading activity projects chapters. A walk, a private message and
 async function driver(t){
  t.mock.timers.enable({apis:['Date'],now:start+13100});
  let peer,query,saved;
- const ctx={signal:new AbortController().signal,tools:{registerTransient:d=>{query=d.run}},effect(){},web:{api(){},page(){}},
+ const ctx={sessions:{current:async()=>'live'},signal:new AbortController().signal,tools:{registerTransient:d=>{query=d.run}},effect(){},web:{api(){},page(){}},
   config:{read:async()=>({}),save:async(k,d)=>{saved=structuredClone(d)}}};
  const jobs=ids.map((_,i)=>{
   const active=work(i);return {current:()=>({events:[],changes:[],revision:1,active}),advance:()=>({active})};
@@ -70,12 +70,13 @@ async function driver(t){
  const sample=(op,extras={})=>api.command({op,id:'qa',owner,seq:++seq,primary:seats[0],companion:seats[1],token:tokens[0],guestToken:tokens[1],
   arrived:true,guestArrived:true,page:'',guestPage:'',...extras});
  await enter();
- return {enter,sample,peer:()=>peer,query:async()=>(await query({},{})).content,checkpoint:async()=>{await api.idle();return saved}};
+ return {enter,sample,peer:()=>peer,query:async()=>(await query({},{id:'live',channel:'web',permission:'ask',personaId:'owner'})).content,checkpoint:async()=>{await api.idle();return saved}};
 }
 test('Scene lease handoff for both residents: leaving 8.5 s into a manual stop does not reset the clock',async t=>{
  const d=await driver(t),until=Date.now()+12000;
  const hold={hold:true,guestHold:true,holdUntil:until,guestHoldUntil:until+53000};
- await d.sample('sample',hold);t.mock.timers.tick(8500);
+ await d.sample('sample',hold);t.mock.timers.tick(4250);
+ await d.sample('sample',hold);t.mock.timers.tick(4250);
  await d.sample('leave',{...hold,guestHoldUntil:until});
  const r=await d.enter();
  for(const h of [r.main,r.guest]){assert.equal(h.manual,3.5);assert.equal(h.manualUntil,until)}
@@ -85,7 +86,14 @@ test('Scene lease handoff for both residents: leaving 8.5 s into a manual stop d
 test('Fresh sample, leave and resume never trust stale animation age or an empty chapter',async t=>{
  const d=await driver(t);
  for(const gap of [0,900,7100,3050,25001]){
-  t.mock.timers.tick(gap);const x=await d.sample('sample');
+  t.mock.timers.tick(gap);let x=await d.sample('sample');
+  if(gap>=6500){
+   // The paused page must rejoin the current trip before reporting a pose.
+   assert.deepEqual(x,{expired:true,occupied:false});
+   const resumed=await d.enter();
+   for(const h of [resumed.main,resumed.guest])assert.equal(h.active.beganAt,start);
+   x=await d.sample('sample');
+  }
   assert.deepEqual(x.readers.map(x=>x.beganAt),[start,start]);
   const age=(Date.now()-start)/1000;
   assert.equal((await d.query()).content,novelTitle(tokens[0],age));
@@ -99,14 +107,14 @@ test('Both live tools cross page boundaries without another scene sample or peer
  const d=await driver(t);await d.sample('sample');
  const pair={key:randomBytes(32).toString('hex'),role:'receiver',persona:'test'};
  let handler,tool;
- await applyReceiver({config:{read:async()=>pair},web:{api:(u,h)=>handler=h},tools:{registerTransient:v=>tool=v}});
+ await applyReceiver({sessions:{current:async()=>'live'},config:{read:async()=>pair},web:{api:(u,h)=>handler=h},tools:{registerTransient:v=>tool=v}});
  const snapshot=d.peer();
  assert.deepEqual(snapshot.turns,chapterStrip(tokens[1],start,Date.now()));
  const packet=sign(pair.key,'request',{op:'presence',persona:pair.persona,snapshot});
  const req=Object.assign(Readable.from([JSON.stringify(packet)]),{method:'POST',headers:{'content-type':'application/json'}});
  let accepted;await handler(req,{writeHead(){},end:x=>{accepted=unpack(pair.key,'response',JSON.parse(x)).data.accepted}},{});
  assert.ok(accepted);
- const get=async()=>(await tool.run({},{personaId:'test'})).content;
+ const get=async()=>(await tool.run({},{id:'live',channel:'web',permission:'ask',personaId:'test'})).content;
  for(const step of [0,899,1,7000,7000,5099]){
   t.mock.timers.tick(step);const age=(Date.now()-start)/1000;
   const guest=await get();

@@ -1,5 +1,8 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {isTelevision,videoSource} from './device.mjs';
+import {roomAt,furnishingsForResident} from './resident-path.mjs';
+import {activityTarget} from './resident-activity.mjs';
+import {reserve} from './roommates.mjs';
 import {awake} from './home-runtime.mjs';
 import {livingPlayer,forgetLocalPause} from './living-player.mjs';
 import {televisionBrowser} from './tv-browse.mjs';
@@ -66,6 +69,14 @@ export function viewingPolicy(){
  return {enabled,restore,set,choose,sync,reset,due};
 }
 
+// Keep an approach reservation alive even when it starts outside the room.
+// An unrelated seat (for example a bedroom desk) cannot keep the TV awake.
+export function playerAudience(player,layout,id){
+ if(!player?.seat||!['approach','sitting','seated'].includes(player.stage))return false;
+ const seat=layout?.items.find(i=>i.id===player.seat),tv=layout?.items.find(i=>i.id===id);
+ const area=seat&&roomAt(seat.x,seat.z);
+ return !!area&&!!tv&&area===roomAt(tv.x,tv.z);
+}
 export function television(view){
  const policy=viewingPolicy(),autoOff=$('tv-auto-off');
  let preview=null;
@@ -76,6 +87,7 @@ export function television(view){
   if(mode==='web')$('tv-original').href=url;
   if(user)saveMode();
  });
+ const playerViewing=()=>playerAudience(view.player?.(),layout,active);
  const send=(type,extra={})=>view.write({type,id:active,session,...extra});
  function showPolicy(){autoOff.disabled=false;autoOff.checked=policy.enabled()}
  window.addEventListener('storage',e=>{
@@ -87,7 +99,7 @@ export function television(view){
  function rememberFocus(yes){try{if(yes)sessionStorage.setItem('home-tv-focus',session);else sessionStorage.removeItem('home-tv-focus')}catch{}}
  function sceneReady(){
   let remembered='';try{remembered=sessionStorage.getItem('home-tv-focus')}catch{}
-  if(room&&!framed&&remembered===session&&view.available()&&view.in3D()){
+  if(room&&!framed&&!view.player?.()&&remembered===session&&view.available()&&view.in3D()){
    framed=true;$('tv-camera').textContent='全屋视角';view.face(active);
   }
  }
@@ -214,7 +226,7 @@ export function television(view){
   if(!active||!policy.enabled()||!playing||mode!=='video')return;
   // A real seat reservation protects the walk to the sofa. Sitting there
   // with a phone or simply passing through the living room does not.
-  const watching=!!(main?.watchTV&&main.support&&!main.blocked&&!main.noSeat)||guest;
+  const watching=!!(main?.watchTV&&main.support&&!main.blocked&&!main.noSeat)||guest||playerViewing();
   const held=joined||!room||framed||dialog.matches(':modal')||suspended||!awake()||
    document.hidden||document.documentElement.dataset.homeState!=='ready'||deferred||run?.switching;
   if(policy.due(state,watching,held,performance.now())){
@@ -223,11 +235,25 @@ export function television(view){
    if(failure)lastFailure=failure;
   }
  }
+ let seatCount;
+ function residentSeats(){
+  if(!layout)return;
+  if(seatCount==null){
+   const objects=furnishingsForResident(layout),life={activityKind:'tv',televisionId:active||preview};
+   const goal=activityTarget(life,objects);
+   seatCount=!goal.support?0:reserve('primary',goal,life,objects,[])?.sharedSeat?2:1;
+  }
+  return seatCount;
+ }
  function syncPanel(){
   showPolicy();
   $('tv-power').textContent=active?'关机':'开机';
   $('tv-power').setAttribute('aria-pressed',String(!!active));
   $('tv-close').textContent=active?'收起到电视':'关闭面板';
+  const sitting=!!view.player?.()?.seat;
+  $('tv-sit').disabled=!active||!view.sit||sitting||!!view.editing?.();
+  $('tv-sit').textContent=sitting?'我已选座':'我坐下看';
+  $('tv-sit').title=sitting?'已选择座位':view.editing?.()?'结束编辑后可以入座':!active?'开启电视后可以入座':'我坐到电视旁的沙发上';
   $('tv-empty').textContent=active?'选择视频后在这里观看':'电视已关机，选择节目即可播放';
   dialog.toggleAttribute('data-off',!active);
   if(!active)$('film-state').textContent='关机';
@@ -260,16 +286,26 @@ export function television(view){
   syncPanel();
   if(dialog.open&&!room)return;
   if(dialog.open)dialog.close();
-  if(active)rememberFocus(true);room=false;remote.hidden=true;dialog.removeAttribute('data-room');dialog.removeAttribute('data-interactive');
+  if(active)rememberFocus(!view.player?.());
+  room=false;remote.hidden=true;dialog.removeAttribute('data-room');dialog.removeAttribute('data-interactive');
   screen.removeAttribute('style');$('tv-name').textContent=title;dialog.showModal();dialog.dispatchEvent(new Event('home:tv-panel'));
  }
  function dock(){
   if(room)return;
   if(!active){preview=null;leaveFullscreen();dialog.close();return}
-  leaveFullscreen();dialog.close();room=true;framed=view.available();rememberFocus(framed);dialog.setAttribute('data-room','');project(null,false);
-  dialog.show();if(dialog.contains(document.activeElement))document.activeElement?.blur?.();remote.hidden=false;$('tv-camera').textContent=framed?'全屋视角':'正对电视';if(framed)view.face(active);
+  leaveFullscreen();dialog.close();room=true;framed=!view.player?.()&&view.available();rememberFocus(framed);dialog.setAttribute('data-room','');project(null,false);
+  dialog.show();if(dialog.contains(document.activeElement))document.activeElement?.blur?.();
+  remote.hidden=false;
+  if(!view.player?.())$('tv-camera').textContent=framed?'全屋视角':'正对电视';
+  if(framed||playerViewing())view.face(active);
  }
  dialog.addEventListener('cancel',e=>{e.preventDefault();dock()});
+ $('tv-sit').onclick=()=>{
+  if(!active)return;
+  const reason=view.sit(active);
+  if(reason){$('tv-status').textContent=reason;return}
+  dock();
+ };
  $('tv-close').onclick=dock;$('tv-off').onclick=()=>powerOff();
  $('tv-power').onclick=()=>{
   if(!active){startPreview();return}
@@ -279,6 +315,11 @@ export function television(view){
  screen.addEventListener('click',e=>{if(room&&e.target===screen&&mode==='video')expand()});
  $('tv-expand').onclick=expand;
  $('tv-camera').onclick=()=>{
+  if(view.player?.()){
+   if(playerViewing())view.face(active,true);
+   else view.feedback?.('请先在电视所在房间坐下，再正对电视。');
+   return;
+  }
   if(framed){framed=false;view.restore()}else{framed=true;view.face(active)}
   rememberFocus(framed);$('tv-camera').textContent=framed?'全屋视角':'正对电视';
  };
@@ -345,8 +386,8 @@ export function television(view){
    }
    forgetLocalPause(video);
   },
-  checkAudience,describe:player.describe,observe:player.observe,observation:player.observation,caption:player.caption,restore,sceneReady,
-  picture:player.picture,notice:()=>lastFailure,
+  playerViewing,checkAudience,describe:player.describe,observe:player.observe,observation:player.observation,caption:player.caption,restore,sceneReady,
+  picture:player.picture,notice:()=>lastFailure,residentSeats,
   lastChannel(){
    const item=layout?.items.find(i=>isTelevision(i,layout.assets.find(a=>a.id===i.assetId)||{name:''}));
    const src=videoSource(item?.video);
@@ -370,7 +411,7 @@ export function television(view){
    framed=false;rememberFocus(false);view.restore();$('tv-camera').textContent='正对电视';
   },
   sync(next){
-   layout=next;
+   layout=next;seatCount=undefined;
    if(preview&&!layout.items.some(i=>i.id===preview&&isTelevision(i,layout.assets.find(a=>a.id===i.assetId)||{name:''})))dock();
    if(waiting){restore(waiting);return}
    if(!active)return;

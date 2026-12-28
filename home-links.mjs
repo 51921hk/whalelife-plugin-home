@@ -1,9 +1,11 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {walkSegment,onPorch,wayHome,streetTrip,streetBudget,sampleSeconds} from './street-life.mjs';
+import {streetName} from './web/street-map.mjs';
 import {wet,outdoor} from './web/home-weather.mjs';
 import {randomUUID} from 'node:crypto';
 import {catalog,seconds,nightAt,hours} from './web/routine-config.mjs';
 import {createDaybook,hhmm,dateKey} from './daybook.mjs';
-import {manualQuietSeconds} from './web/home-state.mjs';
+import {manualQuietSeconds,clearsPlayer} from './web/home-state.mjs';
 import {rooms} from './web/house.mjs';
 import {zones,holdMs} from './web/home-circuits.mjs';
 import {follow} from './web/resident.mjs';
@@ -14,9 +16,15 @@ const destinations=[['去便利店','带回一份小点心。'],['去买菜','�
 const failure=reason=>({ok:false,reason});
 const sum=legs=>legs.reduce((t,l)=>t+l.duration+l.pause,0);
 const role=['primary','companion'];
+function confirmStop(c,p){
+ // Planning a destination, crossing the gate or stopping to yield is not
+ // evidence of visiting it. Remember a measured arrival across tickets.
+ const leg=c.legs.at(-1),goal=leg?.target;
+ if(goal?.kind==='outing'&&c.elapsed>=leg.duration&&p?.motion==='idle'&&streetName(p)&&Math.hypot(p.x-goal.x,p.z-goal.z)<.03)c.visited=true;
+}
 // A ticket owns one ordinary navigation trip. The browser acknowledges the
 // elapsed route clock (including avoidance delays); it never supplies a goal.
-export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,door,clearTrip,stepTrip,seated,serialize,background,emit}){
+export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,door,queueBay,clearTrip,stepTrip,seated,serialize,background,emit}){
  const book=createDaybook(ctx),received=['',''];
  const policy=i=>jobs[i].policy?.();
  let light=null,controlLock=false;
@@ -45,6 +53,38 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
   clearTrip(a);a.control=null;a.manual=0;a.token=null;a.detours=0;
   a.reset=reset&&environment().online?randomUUID():null;received[i]='';
  }
+ const tooLate='排队、往返与换鞋后会超过就寝时间，今天不宜出门';
+ function remaining(c){return Math.max(0,sum(c.legs)-(c.elapsed||0))}
+ function queueSeconds(i,now){
+  const peer=actors[1-i],c=peer.control;
+  if(!doorBusy(i))return 0;
+  if(c.phase==='arriving')return remaining(c)+(c.roadHome?c.entrySeconds??20:0)+2*sampleSeconds;
+  const approach=c.phase==='leaving'?remaining(c):0;
+  const clear=c.short?c.seconds:c.clearAfter;
+  return approach+Math.max(0,(clear??remaining(c))-(c.phase==='outside'?(now-c.departed)/1000:0))+2*sampleSeconds;
+ }
+ // Price the actual gait keys for both door legs, not a fixed allowance.
+ // Re-run after a queue/replan, and on the porch after any avoidance delay.
+ function departure(i,c,now,trip,wait=0){
+  const porch=trip?follow(trip,trip.began+sum(trip.legs)+.01):actors[i].pose;
+  const entry=door(i,'arriving',now,porch);
+  // A player who just sat down may temporarily occupy the return aisle.
+  // Keep that ticket's measured estimate; actual re-entry still needs a
+  // fresh, unobstructed route. Do not issue a new ticket without one.
+  if(entry)c.entrySeconds=sum(entry.legs);
+  else if(!c.entrySeconds)return '暂时没有可用的回家换鞋路线';
+  const budget=streetBudget(i,porch,environment().cfg,c.seconds,c.entrySeconds);
+  Object.assign(c,budget);
+  const bedtime=new Date(now).setHours(hours(policy(i))[2],0,0,0);
+  const elapsed=wait+(trip?sum(trip.legs)+sampleSeconds:0)+budget.seconds;
+  if(c.day!==dateKey(now)||nightly(i,now)||now+elapsed*1000>=bedtime)return tooLate;
+  return '';
+ }
+ function beginLeaving(i,c,now,trip){
+  const reason=departure(i,c,now,trip);
+  if(reason){book.log(i,'取消出门 · '+reason,now);release(i,now);return false}
+  delete c.retry;c.phase='leaving';send(i,c,trip,now);return true;
+ }
  function start(i,cmd,now,auto=false){
   const a=actors[i],why=block(i,now);
   if(why)return failure(why);
@@ -60,13 +100,24 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
   else if(kind==='outing'){
    const row=options?.items.outing;
    if(!row?.enabled||i&&cfg.mode==='visit')return failure('外出未开启或正在做客');
-   if(actors[1-i].control?.kind==='outing'||['arriving','leaving'].includes(cfg.visit))return failure('另一位住户正在使用出入流程');
+   if(['arriving','leaving'].includes(cfg.visit))return failure('另一位住户正在使用出入流程');
    c.seconds=seconds(action,options);
-   const bedtime=new Date(now);bedtime.setHours(hours(options)[2],0,0,0);
-   if(now+(c.seconds+120)*1000>=bedtime.getTime())return failure('临近睡眠时间，今天不宜出门');
    c.phase='leaving';c.destination=Math.floor(Math.random()*destinations.length);
    action.title=destinations[c.destination][0];
-   trip=door(i,'leaving',now);
+   // Long walks share the clockwise loop. A short out-and-back needs
+   // exclusive use of the south approach to avoid head-on gate traffic.
+   if(doorBusy(i)){
+    c.phase='queued';
+    const p={...a.pose};
+    if(p.motion==='walk')Object.assign(p,{motion:'idle',kind:'pause',label:'在等玄关空出',place:''});
+    trip=queueBay(i,p,now)||seated(p);
+   }
+   const origin=trip?follow({...trip,began:0},sum(trip.legs)+.01):a.pose;
+   const exit=door(i,'leaving',now,origin);
+   if(!exit)return failure('暂时没有可用的出门路线');
+   const reason=departure(i,c,now,exit,queueSeconds(i,now));
+   if(reason)return failure(reason);
+   trip??=exit;
   }else{
    if(kind==='pajamas'){
     if(guest.look?.(!!i)?.outfit||guest.selected?.(!!i)?.fit===false)return failure('固定衣物或当前整模不支持换睡衣');
@@ -85,19 +136,55 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
   jobs[i].interrupt?.(now);c.title=action.title;send(i,c,trip,now);
   return {ok:true,residentId:role[i],status:trip.legs.at(-1).target.queue?'卫生间有人，已在门外排队，空出后自动进入。':(wet(sky?.(now))&&(outdoor(kind)||kind==='outing')?'外面正在下'+(sky(now)==='rain'?'雨':'雪')+'，按要求出发。':'')+'已安排，抵达前请勿称已完成',activity:action.title};
  }
- function recall(i,now){
+ function doorBusy(i){
+  const peer=actors[1-i],other=peer.control;
+  return other?.kind==='outing'&&(other.phase==='leaving'||other.phase==='arriving'||
+   other.phase==='outside'&&(other.short||!streetName(peer.pose)));
+ }
+ function promenade(i,c,now){
+  const a=actors[i],trip=walkSegment(i,c,a.pose,environment().cfg,now);
+  if(!trip)return recall(i,now,true);
+  send(i,c,trip,now);
+ }
+ function enterHouse(i,c,now){
+  const a=actors[i],trip=door(i,'arriving',now);
+  c.roadHome=false;
+  if(!trip){
+   c.phase='outside';c.retry=now+5000;
+   send(i,c,seated({...a.pose,kind:'doorstep',motion:'idle',label:'等玄关空出'}),now);
+   return failure('玄关暂时不通，稍后重试');
+  }
+  delete c.retry;c.phase='arriving';send(i,c,trip,now);return {ok:true,status:'正在进门，换鞋后恢复日程'};
+ }
+ function recall(i,now,timed=false){
   const a=actors[i],c=a.control;
+  if(c?.phase==='queued'){release(i,now);return {ok:true,status:'已取消等候出门'}}
+  // Another resident can have cleared the gate while this one is still
+  // changing shoes. Finish the protected leg, then turn at the doorstep.
+  if(c?.kind==='outing'&&c.phase==='leaving'){
+   c.turnBack=true;return {ok:true,status:'已叫回，完成玄关换鞋后立即折返'};
+  }
   if(c?.phase!=='outside')return failure('当前没有可提前叫回的外出');
-  const trip=door(i,'arriving',now);
-  if(!trip){c.retry=now+5000;return failure('玄关暂时不通，稍后重试')}
-  c.phase='arriving';send(i,c,trip,now);return {ok:true,status:'正在进门，换鞋后恢复日程'};
+  if(onPorch(a.pose)||a.pose.motion==='away')return enterHouse(i,c,now);
+  const peer=actors[1-i].control;
+  const path=wayHome(a.pose,!c.short&&(timed||peer?.kind==='outing'&&peer.phase!=='queued'));
+  if(!path){c.retry=now+1500;return failure('正在侧身让路，稍后自动回家')}
+  const trip=streetTrip(i,a.pose,path,environment().cfg,0,true);
+  c.phase='arriving';c.roadHome=true;delete c.retry;
+  const eta=now+Math.ceil(sum(trip.legs)+(c.entrySeconds??20)+2*sampleSeconds)*1000;
+  c.until=timed?Math.max(c.until,eta):eta;
+  send(i,c,trip,now);return {ok:true,status:'正在沿街返回玄关'};
  }
  function observe(i,v,now,mood){
   const c=actors[i].control,options=policy(i);
-  if(c?.phase==='outside'){
-   v.description='正在外出（'+c.title+'），预计 '+hhmm(c.until)+' 回家';
-   v.action='外出';v.outing={reason:c.title,expectedReturn:c.until,returnTime:hhmm(c.until)};
-   v.startedAt=c.since;v.endsAt=c.until;
+  if(c?.phase==='outside'||c?.roadHome){
+   v.action=v.kind==='blocked'?'等候让路':c.roadHome?'沿街回家':v.motion==='walk'?'散步':'驻足休息';
+   v.description='正在外出（'+c.title+'），在'+v.room+v.action+'，预计 '+hhmm(c.until)+' 回家';
+   v.outing={reason:c.title,expectedReturn:c.until,returnTime:hhmm(c.until),returning:!!c.roadHome};
+   v.startedAt=c.departed??c.since;v.endsAt=c.until;
+   v.elapsedSeconds=Math.max(0,Math.floor((now-v.startedAt)/1000));
+  }else if(c?.phase==='queued'){
+   v.action=v.motion==='walk'?'前往候让位':'等候出门';v.description='在'+v.room+v.action;
   }else if(c?.phase==='stay'){
    v.startedAt=c.arrived;v.endsAt=c.until;
   }
@@ -111,8 +198,25 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
   const a=actors[i],c=a.control;
   if(!c)return false;
   const boundary=c.day!==dateKey(now)||nightly(i,now);
-  if(c.phase==='outside'){
-   if((boundary||now>=c.until)&&!(c.retry>now))recall(i,now);
+  if(c.phase==='queued'){
+   if(boundary||now-c.since>180000){release(i,now);return false}
+   if(doorBusy(i)){
+    if(client&&client.id===c.id){
+     c.elapsed=a.sampled=Math.max(0,Math.min(sum(c.legs),Number(client.elapsed)||0));
+     a.trip.began=now/1000-c.elapsed;
+    }else if(!client&&c.elapsed<sum(c.legs)){
+     stepTrip(i,a,c,now);c.elapsed=a.sampled||0;
+    }
+   }else if(!(c.retry>now)){
+    const trip=door(i,'leaving',now);
+    if(trip)return beginLeaving(i,c,now,trip);
+    else c.retry=now+3000;
+   }
+   return true;
+  }
+  if(c.phase==='outside'&&(boundary||now>=c.until||c.retry||a.pose?.motion==='away')){
+   confirmStop(c,a.pose);
+   if(!(c.retry>now))recall(i,now);
    return true;
   }
   if(c.kind==='tv'&&(!client||environment().media.state!=='playing')){release(i,now);return false}
@@ -142,7 +246,9 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
    complete=stepTrip(i,a,c,now);
    if(a.trip&&!a.trip.detour)c.elapsed=Math.max(0,now/1000-a.trip.began);
   }
+  if(c.phase==='outside'&&!c.visited)confirmStop(c,a.pose);
   if(!complete){
+   if(c.phase==='outside'||c.roadHome)return true;
    const expired=now-c.since>Math.max(180000,(length+90)*1000);
    if(c.phase==='approach'&&!expired){
     if(!a.trip||a.trip.detour){
@@ -154,7 +260,11 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
    if(!a.trip||a.trip.detour||expired){
     if(c.phase==='arriving'||c.phase==='leaving'&&(c.attempts||0)<2){
      const trip=door(i,c.phase,now);
-     if(trip){c.attempts=(c.attempts||0)+1;send(i,c,trip,now)}
+     if(trip){
+      c.attempts=(c.attempts||0)+1;
+      if(c.phase==='leaving')return beginLeaving(i,c,now,trip);
+      send(i,c,trip,now);
+     }
      else if(c.phase==='leaving')release(i,now);
     }else release(i,now);
    }
@@ -167,12 +277,15 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
    return true;
   }
   if(c.phase==='leaving'){
-   c.phase='outside';c.until=now+c.seconds*1000;
-   const p={x:12.18,z:12.83,yaw:Math.PI,kind:'away',motion:'away',wear:a.pose.wear,label:c.title};
-   send(i,c,seated(p),now);book.depart(i,now);book.log(i,'从玄关出门 · '+c.title,now,'departure');
-   if(boundary)recall(i,now);
+   if(c.turnBack||departure(i,c,now)){enterHouse(i,c,now);return true}
+   c.departed=now;c.until=now+c.seconds*1000;c.phase='outside';promenade(i,c,now);
+   book.depart(i,now);book.log(i,'从玄关出门 · '+c.title,now,'departure');
+  }else if(c.phase==='outside'){
+   promenade(i,c,now);
+  }else if(c.roadHome){
+   enterHouse(i,c,now);
   }else if(c.phase==='arriving'){
-   book.log(i,'回到玄关，换好鞋。'+destinations[c.destination][1],now,'return');release(i,now);
+   book.log(i,'回到玄关，换好鞋。'+(c.visited?destinations[c.destination][1]:'这次提前折返。'),now,'return');release(i,now);
   }else{c.phase='stay';c.arrived=now;c.until=now+c.seconds*1000}
   return true;
  }
@@ -184,6 +297,23 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
   if(!c)return false;
   if(status.id===c.id&&p){received[i]=c.id;a.pose=p}
   else if(received[i]===c.id&&c.phase!=='outside'&&c.phase!=='arriving'){
+   release(i,now,false);return false;
+  }
+  // A player can claim the chair between our last sample and delivery.
+  // Replan an unaccepted ticket from the observed pose, never from its
+  // predicted destination. Do not resend an impossible ticket indefinitely.
+  else if(status.id!==c.id&&c.phase!=='outside'&&!clearsPlayer(c.legs,environment().playerSeat)){
+   const next=c.phase==='leaving'||c.phase==='arriving'?door(i,c.phase,now,p||a.pose):
+    p&&c.request&&c.phase==='approach'&&route(i,{...a,pose:p},c.request,now);
+   if(next){
+    if(c.phase==='leaving')return beginLeaving(i,c,now,next);
+    send(i,c,next,now);return true
+   }
+   // A blocked return must wait outdoors, not materialize in the house.
+   if(c.phase==='arriving'){
+    c.retry=now+5000;c.phase='outside';c.roadHome=false;
+    send(i,c,seated({...a.pose,kind:'doorstep',motion:'idle',label:'等玄关空出'}),now);return true;
+   }
    release(i,now,false);return false;
   }
   tick(i,now,status);return true;
@@ -225,6 +355,10 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
   return start(i,args,now);
  }
  async function dispatch(request,peer,deadline,signal){
+  // A paired presence callback checks the live QQ grant only. Do not enqueue
+  // behind a weather update that may itself be waiting for this same link.
+  if(request.name==='home_now')return {ok:peer&&!signal?.aborted&&!ctx.signal.aborted&&Date.now()<deadline&&
+   ['qq','qqgroup'].includes(request.identity?.channel)&&book.allowed(request.identity)};
   return serialize(async()=>{
    const now=Date.now();
    await background(now);
@@ -244,14 +378,18 @@ export function homeLinks(ctx,{actors,jobs,guest,bridge,environment,sky,route,do
    if(!cmd)return reply(res,{error:'需要 JSON 请求'},400);
    const value=await serialize(async()=>{
     const now=Date.now();await background(now);
-    if(cmd.op==='recall'){
+    const travel=cmd.op==='recall'||cmd.op==='walkout';
+    if(travel){
      const i=role.indexOf(cmd.resident);
      if(i<0)throw Error('请选择住户');
-     const r=recall(i,now);if(!r.ok)throw Error(r.reason);emit(now,environment().online);
+     const r=cmd.op==='recall'?recall(i,now):start(i,{op:'activity',activity:'outing'},now);
+     if(!r.ok)return {error:r.reason};
+     emit(now,environment().online);
     }
-    const data=book.board(cmd.op==='recall'?{op:'notes'}:cmd,now);
+    const data=book.board(travel?{op:'notes'}:cmd,now);
     await book.save();
-    return {...data,people:actors.map((a,i)=>({id:role[i],name:guest.selected?.(!!i)?.name||['主住户','同住者'][i],outside:a.control?.phase==='outside'}))};
+    return {...data,people:actors.map((a,i)=>({id:role[i],name:guest.selected?.(!!i)?.name||['主住户','同住者'][i],outside:a.control?.phase==='outside',journey:a.control?.kind==='outing'?a.control.phase:'',
+     street:streetName(a.pose),available:!!a.pose&&a.pose.motion!=='away'&&(!i||environment().cfg.mode!=='visit')}))};
    });
    // The interactive panel handles a conflict as a refresh, including the current snapshot.
    reply(res,value,value.conflict&&req.headers['x-home-conflict']!=='snapshot'?409:200);

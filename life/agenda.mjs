@@ -86,7 +86,7 @@ for(const [i,pr] of Object.values(profiles).entries()){
 }
 import {catalog,itemOf,setClock} from '../web/routine-config.mjs';
 const allowed=(cfg,kind)=>!cfg||cfg.items[kind]?.enabled!==false;
-const customEvent=e=>({customId:e.id,kind:e.kind,title:e.title,thought:e.note,periods:e.periods});
+const customEvent=e=>({customId:e.id,...(e.motionId?{motionId:e.motionId}:{}),kind:e.kind,title:e.title,thought:e.note,periods:e.periods});
 const permits=(e,phase)=>!e.customId||e.periods?.includes(phase);
 const quantity=(cfg,rng)=>cfg?cfg.low+Math.floor(rng()*(cfg.high-cfg.low+1)):2+Math.floor(rng()*3);
 const profileOf=(p,role)=>profiles[(role||p?.role)==='companion'?'companion':'primary'];
@@ -170,6 +170,21 @@ export function openDay(old,now=new Date(),rng=Math.random,role=old?.role||'prim
 const record=(p,op,id,now)=>{const e=p.events.find(x=>x.id===id);p.changes.push({op,id,title:e?.title,time:e?.at,at:now.toISOString()});if(p.changes.length>120)p.changes.shift()};
 function release(p){if(p.active?.event){const e=p.events.find(o=>o.id===p.active.event);if(e?.state==='doing')e.state='pending'}p.active=null}
 export function editAgenda(p,cmd,now=new Date(),rng=Math.random,role,cfg){
+ // Only confirmed additions have receipts. Keep them with this resident's
+ // day, out of published rows and archives. A lost reply may be retried with
+ // either the old revision or a freshly fetched one.
+ let receipt;
+ if(cmd.op==='add'&&cmd.requestId!==undefined&&cmd.date===p.date){
+  const {requestId}=cmd;
+  if(typeof requestId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId))issue('日程请求编号无效。');
+  const key=JSON.stringify([cmd.customId,cmd.kind,cmd.title,cmd.at,cmd.video]);
+  const prior=p.addReceipts?.find(r=>r.requestId===requestId);
+  if(prior){
+   if(prior.key!==key)issue('本次添加的内容已变更，请重新打开日程。',409);
+   return false;
+  }
+  receipt={requestId,key};
+ }
  if(cmd.date!==p.date||(cmd.editVersion===undefined?cmd.revision!==p.revision:cmd.editVersion!==(p.editVersion||1)))issue('计划已更新，请核对最新安排后再保存。',409);
  const {op}=cmd,e=p.events.find(x=>x.id===cmd.id);let changedId=cmd.id;
  if(!['add','edit','replace','cancel','done','first','regenerate'].includes(op))issue('未知的日程操作。');
@@ -177,12 +192,18 @@ export function editAgenda(p,cmd,now=new Date(),rng=Math.random,role,cfg){
  if(op==='add'||op==='edit'){
   const title=typeof cmd.title==='string'?cmd.title.trim():'',video=String(cmd.video||'').trim();
   const custom=cmd.customId&&cfg?.custom.find(o=>o.id===cmd.customId&&o.enabled);
-  if(cmd.customId&&!custom)issue('该活动已停用或不适用于这位住户。');
+  if(cmd.customId&&!custom)issue('原活动已停用、删除或不适用，请更换活动或取消安排。');
+  if(op==='edit'&&e.state==='expired'&&custom){
+   const next={customId:custom.id,periods:custom.periods,at:clock(now.getHours()*60+now.getMinutes())};
+   reschedule(next,now);
+   if(next.state==='expired')issue('今天已无可用时段，请调整日程设置或更换活动。');
+   if(cmd.at<next.at)issue('请从 '+next.at+' 起选择允许的时间。');
+  }
   if(custom&&!validSlot(custom.periods,cmd.at))issue('请选择这项活动允许的时间。');
   const kind=custom?custom.kind:eventKind(cmd.kind,title);
   if(!title||title.length>60||!custom&&!kinds.includes(kind)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(cmd.at))issue('请填写 1 至 60 字的名称、活动和有效时间。');
   if(video&&(cmd.kind!=='tv'||!/^BV[0-9a-zA-Z]{10}$/.test(video)))issue('指定视频请填写完整的 BV 号。');
-  const entry=custom?{...customEvent(custom),title,video:''}:{title,kind,video,customId:undefined,periods:undefined,thought:undefined};
+  const entry=custom?{...customEvent(custom),title,ownTitle:title!==custom.title,video:''}:{title,kind,video,customId:undefined,motionId:undefined,periods:undefined,thought:undefined,ownTitle:undefined};
   if(op==='add'){if(p.events.length>=64)issue('今日记录已满。');changedId=add(p,entry,cmd.at,true).id}
   else{if(p.active?.event===e.id)release(p);Object.assign(e,entry,{at:cmd.at,edited:true,...(e.state==='expired'?{state:'pending'}:{})});if(!p.used.includes(title))p.used.push(title)}
  }else if(op==='first'){
@@ -191,15 +212,27 @@ export function editAgenda(p,cmd,now=new Date(),rng=Math.random,role,cfg){
   if(e.customId&&!validSlot(e.periods,at))issue('当前不在该活动允许的时段内，已保留原安排。');
   e.at=at;e.edited=true;p.first=e.id;
  }else if(op==='regenerate'){
-  const done=p.events.filter(x=>x.state==='done');release(p);p.events=done;
-  generate(p,Math.max(1,quantity(cfg,rng)-done.length),rng,cfg);
+  // Replan only automatic appointments that haven't started. A TV picker
+  // reserves a pending row through forEvent before it becomes "doing".
+  const reserved=[p.first,p.active?.event,p.active?.forEvent];
+  p.events=p.events.filter(x=>x.state==='done'||x.state==='doing'||
+   (x.edited&&x.state!=='cancelled')||(x.state==='pending'&&reserved.includes(x.id)));
+  const pending=new Set(p.events.filter(live).map(x=>x.id));
+  if(p.first&&!pending.has(p.first))delete p.first;
+  if([p.active?.event,p.active?.forEvent].some(id=>id&&!pending.has(id)))release(p);
+  // Expired manual entries can be edited later. They take storage but do
+  // not count towards today's quota, as in the agenda progress indicator.
+  const remaining=quantity(cfg,rng)-p.events.filter(x=>x.state!=='expired').length;
+  generate(p,Math.max(0,Math.min(remaining,64-p.events.length)),rng,cfg);
  }else if(op==='replace'){
   const s=suggestion(p,rng,p.events.filter(o=>o.id!==e.id&&live(o)).map(o=>o.kind),role,cfg,phaseOf(Number(e.at.slice(0,2))));
-  if(p.active?.event===e.id)release(p);Object.assign(e,{customId:undefined,periods:undefined,thought:undefined},s,{video:'',state:'pending',edited:true});p.used.push(s.title);
+  if(p.active?.event===e.id)release(p);Object.assign(e,{customId:undefined,motionId:undefined,periods:undefined,thought:undefined,ownTitle:undefined},s,{video:'',state:'pending',edited:true});p.used.push(s.title);
  }else{
   if(p.active?.event===e.id)release(p);e.state=op==='done'?'done':'cancelled';e.edited=true;
  }
  p.events.sort(byTime);p.revision++;p.editVersion=(p.editVersion||1)+1;record(p,op,changedId||'',now);
+ if(receipt)p.addReceipts=[...(p.addReceipts||[]).slice(-127),receipt];
+ return true;
 }
 // Normalize legacy cooking entries without touching archived days or unrelated titles.
 function eventKind(kind,title){
@@ -209,6 +242,15 @@ function eventKind(kind,title){
  }
  if(kind==='dining'||kind==='meal')return 'meal';
  return (kind==='cook'||kind==='tidy'||!kind)&&/吃(?:早|午|晚)?[饭餐]|用餐|就餐/.test(title)?'meal':kind;
+}
+// A switch and its intermediate playback reports can be coalesced while the
+// previous pulse is in flight. Check the final report against the appointment,
+// including older snapshots where the active copy did not carry the BV.
+export function watchEnded(p,tv){
+ const a=p.active;
+ if(a?.kind!=='tv'||!a.beganAt||tv?.power!==true||tv.state!=='ended')return false;
+ const requested=(a.event&&p.events.find(e=>e.id===a.event)?.video)||a.video;
+ return !requested||tv.video===requested;
 }
 function eligible(kind,c,video=''){
  if(c.cooldown?.has(kind))return false;
@@ -304,7 +346,8 @@ function decide(p,c,life,now,rng,role,cfg){
   if(old.beganAt)old.beganAt=t;
   setClock(old,cfg);changed=true;
  }
- if(old&&(!sleeping||old.beganAt&&old.endsAt<=t)&&c.completed===old.token&&(!old.event||eligible(old.kind,c,old.video)||old.kind==='tv'&&old.beganAt&&c.tv?.state==='ended')){
+ if(old&&(!sleeping||old.beganAt&&old.endsAt<=t)&&c.completed===old.token&&
+    (!old.event||eligible(old.kind,c,old.video)||watchEnded(p,c.tv))){
   if(old.event){const e=p.events.find(x=>x.id===old.event);if(e){e.state='done';p.editVersion=(p.editVersion||1)+1;record(p,'完成',e.id,now)}}
   if(old.kind==='wash'){
    p.washed??={};
@@ -352,15 +395,18 @@ function decide(p,c,life,now,rng,role,cfg){
  const inProgress=e=>e.id===p.active?.event&&p.active.beganAt;
  if(p.active?.customId&&!p.active.beganAt&&!permits(p.active,phase)){release(p);changed=true}
  if(c.realClock!==false){
+  let moved=false;
   for(const e of p.events){
    if(e.customId&&live(e)&&!inProgress(e)&&e.at<=at&&!permits(e,phase)){
     const next={...e,at};reschedule(next,now);
-    if(next.state==='expired'){
-     e.state='expired';if(p.first===e.id)delete p.first;
-     p.editVersion=(p.editVersion||1)+1;changed=true;
-    }
+    if(next.state==='expired')e.state='expired';
+    else if(next.at>at){e.at=next.at;moved=true}
+    else continue;
+    if(p.first===e.id)delete p.first;
+    p.editVersion=(p.editVersion||1)+1;changed=true;
    }
   }
+  if(moved)p.events.sort(byTime);
  }
  const canStart=e=>allowed(cfg,'tvPick')&&e.kind==='tv'&&eligible('tvPick',c)&&(!p.pickUntil||p.pickUntil<=t);
  const dueList=p.events.filter(e=>live(e)&&
@@ -396,7 +442,7 @@ function decide(p,c,life,now,rng,role,cfg){
   changed=true;
  }else if(due){
   if(cfg&&first){delete p.first;changed=true}
-  if(p.active?.event!==due.id){release(p);p.active={event:due.id,kind:due.kind,title:due.title,customId:due.customId,periods:due.periods,video:due.video||'',thought:due.thought||pr.intention[due.kind]||pr.free[due.kind]?.[1],token:randomUUID(),since:t};due.state='doing';changed=true}
+  if(p.active?.event!==due.id){release(p);p.active={event:due.id,kind:due.kind,title:due.title,customId:due.customId,...(due.motionId?{motionId:due.motionId}:{}),periods:due.periods,video:due.video||'',thought:due.thought||pr.intention[due.kind]||pr.free[due.kind]?.[1],token:randomUUID(),since:t};due.state='doing';changed=true}
  }else if(p.active?.kind==='tvPick'&&t-p.active.since<(p.active.duration||25)*1000&&(!p.active.forEvent||p.events.some(e=>live(e)&&e.id===p.active.forEvent))&&c.tv&& !['paused','error','ended'].includes(c.tv.state)){
   // Keep choosing until the real player advances or the loading deadline expires.
  }else if(!p.active||p.active.event||(p.active.phase!==phase&&(!cfg||p.active.kind==='sleep'||c.realClock===false&&phase==='night'))||!eligible(p.active.kind,c)||p.active.kind==='tvPick'&&t-p.active.since>=(p.active.duration||25)*1000||p.active.forEvent||c.unavailable===p.active.token){

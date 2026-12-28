@@ -31,6 +31,11 @@ mediaRoutes({signal,web:{api(){},page(_,fn){handler=fn}},config:{
  sessions:{current:async()=>'local',enqueue:local,enqueueTransient:local}},remote);
 const real={now:Date.now,setInterval,fetch};
 globalThis.window=new EventTarget();window.parent=window;
+const viewport=window.visualViewport=Object.assign(new EventTarget(),{height:320,offsetTop:0,scale:1});
+const styles=new Map();
+const dock={dataset:{},style:{setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)},
+ hasAttribute:key=>key==='data-watch-fit'&&'watchFit' in dock.dataset};
+el('watch-chat').closest=selector=>selector==='.viewport'?dock:null;
 globalThis.document=Object.assign(new EventTarget(),{createElement:()=>new Element(),getElementById:el});
 globalThis.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
 globalThis.Option=class {};
@@ -72,13 +77,34 @@ try{
   assert.equal(main.info().intent,task);assert.equal(main.sample().support.id,location);
   assert(!main.sample().companion);
  }
+ const modes=['read','reply'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
+ el('group-modes').querySelectorAll=selector=>selector==='button'?modes:[];
  livingPanel(main,tv,()=>({joinView(){},leaveView(){}}),guest);
+ assert.ok(modes.every(button=>typeof button.onclick==='function'));
  await settle();
  el('film-list').value=source;el('tv-dialog').matches=()=>true;
  el('film-join').onclick();stillWorking();
  main.television(room);playback('playing');await tick();await settle();
  assert(guest.watchingTV());stillWorking();
  assert.deepEqual(audience,[false,true,true,'playing']);
+ // A mobile keyboard can pan the visible area without resizing the layout.
+ globalThis.innerWidth=568;globalThis.innerHeight=320;
+ document.activeElement=el('watch-input');
+ document.activeElement.value='等会儿再发';
+ Object.assign(viewport,{height:189,offsetTop:78});
+ viewport.dispatchEvent(new Event('resize'));
+ assert.equal(dock.dataset.watchFit,'short');
+ assert.equal(styles.get('--watch-top'),'78px');
+ assert.equal(styles.get('--watch-bottom'),'53px');
+ viewport.offsetTop=0;viewport.dispatchEvent(new Event('scroll'));
+ assert.equal(styles.get('--watch-bottom'),'131px');
+ document.activeElement=null;viewport.height=320;
+ viewport.dispatchEvent(new Event('resize'));
+ assert.equal(dock.dataset.watchFit,undefined);
+ assert.equal(styles.size,0);
+ assert.equal(el('watch-input').value,'等会儿再发');
+ assert.equal(events.length,0);
+ delete globalThis.innerWidth;delete globalThis.innerHeight;
  await ask('还在路上');assert.equal(events.length,0);
  advance(800);assert.equal(guest.sample().motion,'sit');assert(guest.sample().companion);
  assert.equal(guest.sample().kind,'sofa');stillWorking();

@@ -27,6 +27,7 @@ export function zoneLighting(furnishings,cache,panel,field){
  const dim=new T.MeshBasicMaterial({color:0x575e60,toneMapped:false});
  function layout(state){
   const objects=furnishingsForResident(state);
+  field.contacts(objects);
   switches=new Map();fixtures=[];
   for(const o of objects){
    const zone=circuitFor(roomAt(o.x,o.z));

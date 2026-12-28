@@ -1,11 +1,13 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {firstSettings} from './display-model.mjs';
 import {textureSetting} from './model-cache.mjs';
-import {awake,everyActive,progress,reveal,checkpoint} from './home-runtime.mjs';
+import {awake,everyActive,progress,reveal,checkpoint,phoneLayout} from './home-runtime.mjs';
+import {permissionControls,setupStudio} from './permissions.mjs';
 import {touchPanel} from './touch-panel.mjs';
 import {weatherPanel} from './weather-panel.mjs';
 import {roomName as playerRoom} from './first-walk.mjs';
 import {installDialogue} from './dialogue.mjs';
+import {installDrinks} from './drink-panel.mjs';
 import {installJournal} from './journal.mjs';
 import {stateClient,movementLabel,planPoint} from './home-state.mjs';
 import {circuitPanel} from './home-circuits.mjs';
@@ -23,9 +25,26 @@ const $=id=>document.getElementById(id);
 const entryDiningArea=rooms.filter(room=>room.id==='foyer'||room.id==='dining').reduce((sum,room)=>sum+area(room),0);
 $('caption').textContent='两室一厅一厨一卫 · 玄关与餐厅约 '+entryDiningArea.toFixed(1)+' ㎡';
 const glass=$('glass-style'),glassKey='whalelife-home-glass-v1';
+// Mobile previews use the same change handlers and preferences as the desktop selects.
+function displayChoices(select,group){
+ const choices=[...group.querySelectorAll('button[data-value]')];
+ for(const button of choices)button.onclick=()=>{
+  if(select.disabled||select.value===button.dataset.value)return;
+  select.value=button.dataset.value;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+ };
+ return ()=>{
+  for(const button of choices){
+   const active=String(button.dataset.value===select.value);
+   if(button.getAttribute('aria-pressed')!==active)button.setAttribute('aria-pressed',active);
+  }
+ };
+}
+const syncGlassChoices=displayChoices(glass,$('glass-choices'));
+const syncWallChoices=displayChoices($('wallmode'),$('wall-choices'));
 function applyGlass(value){
  glass.value=['liquid','frost'].includes(value)?value:'auto';
- document.body.dataset.glass=glass.value;
+ document.body.dataset.glass=glass.value;syncGlassChoices();
 }
 try{applyGlass(localStorage.getItem(glassKey))}catch{applyGlass('auto')}
 glass.onchange=()=>{applyGlass(glass.value);try{localStorage.setItem(glassKey,glass.value)}catch{}};
@@ -48,14 +67,141 @@ let residentTimer;
 import {closetPanel} from './closet-panel.mjs';
 import {socialPanel} from './bridge-panel.mjs';
 import {household} from './household.mjs';
-import {householdPanel} from './household-panel.mjs';
+import {householdPanel,residentLocator} from './household-panel.mjs';
 const primaryResident=resident(refreshResident);
 const house=household(primaryResident,refreshResident);
 const social=socialPanel(house);
 const climate=weatherPanel(()=>scene);
+permissionControls();
 touchPanel();
+setupStudio();
+
+// Reuse the real commands so links, dialog openers and camera shortcuts
+// keep their listeners and state when the viewport changes.
+function setupMobileMenus(){
+ const narrow=matchMedia(phoneLayout);
+ const views={button:$('view-switch'),panel:$('view-options')};
+ const more={button:$('home-more'),panel:$('home-more-panel')};
+ const menus=[views,more];
+ const foot=document.querySelector('.stage-foot');
+ // Nearby actions and live notices can add rows while More is open.
+ // Limit its own scroller to the space above the visible camera controls.
+ function fitMore(){
+  if(!expanded(more))return;
+  const {top}=foot.getBoundingClientRect();
+  const gap=top-more.panel.getBoundingClientRect().top-8;
+  if(foot.offsetHeight&&getComputedStyle(foot).visibility==='visible'&&gap>0){
+   more.panel.style.setProperty('--more-space',Math.floor(gap)+'px');
+  }else more.panel.style.removeProperty('--more-space');
+ }
+ const moreSize=new ResizeObserver(fitMore);
+ // Keep live notices readable when the phone menu covers the corner of the room.
+ const notice=$('message'),noticeHome=notice.parentElement;
+ const expanded=menu=>menu.button.getAttribute('aria-expanded')==='true';
+ const contains=(menu,target)=>menu.button.contains(target)||menu.panel.contains(target);
+ function close(menu,restore=false){
+  if(!expanded(menu))return;
+  if(menu===more){
+   moreSize.disconnect();window.removeEventListener('resize',fitMore);
+   more.panel.style.removeProperty('--more-space');
+   noticeHome.append(notice);
+  }
+  menu.button.setAttribute('aria-expanded','false');
+  if(restore)menu.button.focus({preventScroll:true});
+ }
+ function open(menu){
+  if(!narrow.matches)return;
+  for(const other of menus)if(other!==menu)close(other);
+  $('first-options').open=$('home-atmosphere').open=false;
+  if(menu===more)more.panel.append(notice);
+  menu.button.setAttribute('aria-expanded','true');
+  if(menu===more){
+   moreSize.observe(foot);window.addEventListener('resize',fitMore);fitMore();
+  }
+  menu.panel.scrollTop=0;
+ }
+ function arrange(){
+  const focused=document.activeElement;
+  const hidden=menus.find(menu=>menu.panel.contains(focused));
+  for(const menu of menus)close(menu);
+  if(narrow.matches){
+   // Anchor temporary dialogue above the controls, including wrapped rows.
+   foot.append($('duo-lines'));
+   const sync=$('more-sync');
+   sync.before($('journal-open'),$('settings'),$('pop'));
+   sync.append($('status'));
+   if(hidden||more.panel.contains(focused))(hidden||more).button.focus({preventScroll:true});
+  }else{
+   $('watch-chat').before($('duo-lines'));
+   if(more.panel.contains($('status'))){
+    $('residents-open').before($('status'));
+    $('life-open').before($('journal-open'));
+    more.button.before($('settings'),$('pop'));
+   }
+   if(focused===more.button)$('journal-open').focus({preventScroll:true});
+   if(focused===views.button)$(views.button.dataset.mode).focus({preventScroll:true});
+  }
+ }
+ arrange();
+ narrow.addEventListener('change',arrange);
+ for(const menu of menus){
+  menu.button.onclick=()=>expanded(menu)?close(menu):open(menu);
+ }
+ // Return focus before opening a dialog, so closing it goes back to More.
+ more.panel.addEventListener('click',e=>{
+  if(e.target.closest('button,a'))close(more,true);
+ },true);
+ views.panel.addEventListener('click',e=>{
+  if(e.target.closest('button:enabled'))close(views,views.panel.contains(document.activeElement));
+ });
+ function leave(e){
+  for(const menu of menus)if(expanded(menu)&&!contains(menu,e.target))close(menu);
+ }
+ document.addEventListener('pointerdown',leave,true);
+ document.addEventListener('focusin',leave);
+ window.addEventListener('keydown',e=>{
+  if(!narrow.matches||e.defaultPrevented||e.isComposing)return;
+  const escape=e.key==='Escape';
+  if(!escape&&!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+  const menu=menus.find(m=>escape?expanded(m):contains(m,e.target));
+  if(!menu||document.querySelector('dialog:modal'))return;
+  e.preventDefault();e.stopPropagation();
+  if(escape){close(menu,true);return}
+  const items=[...menu.panel.querySelectorAll('button:enabled,a[href]')],i=items.indexOf(e.target);
+  if(!items.length)return;
+  if(!expanded(menu))open(menu);
+  const last=items.length-1;
+  const next=e.key==='Home'?0:e.key==='End'?last:e.key==='ArrowUp'?(i<=0?last:i-1):(i+1)%items.length;
+  items[next].focus();
+ },true);
+ window.addEventListener('home:suspend',()=>menus.forEach(menu=>close(menu)));
+ return button=>{
+  if(views.button.dataset.mode===button.id)return;
+  const label=button.textContent.trim();
+  $('view-current').textContent=label;
+  views.button.dataset.mode=button.id;
+  views.button.setAttribute('aria-label','切换视角，当前为'+label);
+  close(views);
+ };
+}
+const syncViewPicker=setupMobileMenus();
 const lights=circuitPanel(op=>live.send(op),()=>{scene?.tick();if(view==='2d')lights.evaluate(primaryResident.sample(),primaryResident.media().state==='playing',true)},()=>[house.modelError?null:house.sample(),scene?.player]);
-$('home-atmosphere').addEventListener('toggle',()=>lights.evaluate(primaryResident.sample(),primaryResident.media().state==='playing',true));
+// Mobile and desktop share one set of live lighting and weather controls.
+const atmosphereMenu=$('home-atmosphere'),atmoScroll=atmosphereMenu.querySelector('.atmo-content');
+const atmoPages=[$('atmo-weather'),$('atmo-light')];
+for(const current of atmoPages)current.onclick=()=>{
+ for(const button of atmoPages)button.setAttribute('aria-pressed',String(button===current));
+ atmoScroll.scrollTop=0;
+};
+function closeAtmosphere(){
+ atmosphereMenu.open=false;
+ atmosphereMenu.querySelector('summary').focus({preventScroll:true});
+}
+$('atmo-close').onclick=closeAtmosphere;
+atmosphereMenu.addEventListener('toggle',()=>{
+ if(atmosphereMenu.open)atmoScroll.scrollTop=0;
+ lights.evaluate(primaryResident.sample(),primaryResident.media().state==='playing',true);
+});
 everyActive(()=>{if(!document.hidden&&view==='2d')lights.evaluate(sampleHome(),primaryResident.media().state==='playing')},100);
 const prefKeys={period:'home-light-period-v1',lamps:'home-lamps-v1',routine:'home-autonomy-v1'};
 function loadAtmosphere(){
@@ -80,9 +226,11 @@ window.addEventListener('storage',e=>{if(awake()&&(!e.key||Object.values(prefKey
 for(const r of rooms)$('resident-room').add(new Option(r.name,r.id));
 $('resident-room').add(new Option('庭院散步','garden'));
 $('resident-room').add(new Option('露台长凳小憩','terrace'));
-$('resident-go').onsubmit=e=>{e.preventDefault();if(primaryResident.go($('resident-room').value))$('home-atmosphere').open=false};
-document.addEventListener('pointerdown',e=>{if(!$('home-atmosphere').contains(e.target))$('home-atmosphere').open=false});
-$('home-atmosphere').addEventListener('keydown',e=>{if(e.key==='Escape'){$('home-atmosphere').open=false;$('home-atmosphere').querySelector('summary').focus()}});
+$('resident-go').onsubmit=e=>{e.preventDefault();if(primaryResident.go($('resident-room').value))$('residents').close()};
+document.addEventListener('pointerdown',e=>{
+ if(atmosphereMenu.open&&!atmosphereMenu.contains(e.target)&&!$('wx-dialog').contains(e.target))atmosphereMenu.open=false;
+});
+atmosphereMenu.addEventListener('keydown',e=>{if(e.key==='Escape')closeAtmosphere()});
 
 let feedbackTimer;
 function feedback(text){
@@ -91,9 +239,42 @@ function feedback(text){
  if(text)feedbackTimer=setTimeout(()=>line.textContent='',4600);
 }
 const updateCloset=closetPanel(primaryResident,house,feedback,()=>scene?.residentChanged(),other=>scene?.visibleWear(other)),updateAgenda=agendaPanel(primaryResident,house);
-const updateGuest=householdPanel(house,primaryResident,p=>{
- if(view==='2d')planCamera.locate(p.x,p.z);
- else if(scene){furnishings.tv.leaveFocus();$('wallmode').value='cut';scene.locate(p.x,p.z);render()}
+function centerResident(p,closeUp){
+ const at=closeUp&&planPoint(p)||p;
+ if(view==='2d'){
+  planCamera.locate(at.x,at.z,closeUp);
+  if(closeUp)refreshResident();
+ }
+ else if(scene){
+  furnishings.tv.leaveFocus();$('wallmode').value='cut';
+  scene.locate(at.x,at.z,closeUp);render();
+ }
+}
+const locator=residentLocator({
+ sample:guest=>(guest?house:primaryResident).sample(),
+ roomName:p=>playerRoom(planPoint(p)||p),center:centerResident,
+ onFinish(){
+  if(view==='2d')refreshResident();
+  return view==='2d'?'平面图':scene?.player?'第一视角':'立体视图';
+ },
+ bookmark(){
+  if(view==='2d')return planCamera.bookmark();
+  if(!scene)return null;
+  furnishings.tv.leaveFocus();
+  const restore=scene.bookmark(),wall=$('wallmode').value,walking=!!scene.player;
+  return ()=>{
+   $('wallmode').value=wall;restore();render();
+   if(walking)enterFirst();
+  };
+ },
+ zoom(f){
+  if(view==='2d')planCamera.magnify(f,null,true);
+  else scene?.magnify(f,{x:.5,y:.5});
+ }
+});
+const updateGuest=householdPanel(house,primaryResident,(p,preview=true)=>{
+ if(preview)locator.locate(p,true);
+ else centerResident(p,false);
 });
 // A privacy close is a temporary view of the saved door. Reflect it in
 // both the plan and the 3D controls without overwriting the player's door.
@@ -127,11 +308,14 @@ function refreshResident(){
  if(roomReady)furnishings.refreshSeat();
  $('plan-position').hidden=view!=='2d';
  $('resident-locate').hidden=!p||p.motion==='away';
+ locator.refresh();
  if(label.textContent!==line)label.textContent=line;
  if(life)label.title='精力 '+life.energy+' / 100 · 心情 '+life.mood+' / 100';else label.removeAttribute('title');
  if(view==='2d'){
   const other=house.sample();
-  drawResidentOnPlan($('plan'),p);drawResidentOnPlan($('plan'),other,true);
+  const preview=document.body.dataset.residentFocus;
+  drawResidentOnPlan($('plan'),p,false,preview==='primary');
+  drawResidentOnPlan($('plan'),other,true,preview==='guest');
   const positions=[p,other].map((v,i)=>{
    const at=planPoint(v);
    return at?(i?'同住者':'主住户')+'  X '+at.x.toFixed(3)+'   Z '+at.z.toFixed(3)+' m':'';
@@ -144,7 +328,7 @@ function refreshResident(){
 const planCamera=planZoom($('plan'),anchorPlan);
 const picker=planPositionPicker($('plan'),(item,onSurface)=>furnishings.blocked(item,onSurface));
 let queuedLayout,starting=true;
-const furnishings=furniture(state=>{scene?.setFurniture(state);if(view==='2d'){drawPlanFurniture($('plan'),state);anchorPlan()}},(dx,dz)=>view==='3d'&&scene?scene.groundDelta(dx,dz):{x:dx,z:dz},choosePosition,{write:command=>live.send(command),available:()=>!!scene,in3D:()=>view==='3d',face:faceTelevision,restore:()=>{document.querySelector('.viewer').classList.remove('tv-focused');scene?.restoreView()}},state=>{if(starting)queuedLayout=state;else {primaryResident.layout(state);house.setup(state)}},()=>primaryResident.interrupt(),{
+const furnishings=furniture(state=>{scene?.setFurniture(state);if(view==='2d'){drawPlanFurniture($('plan'),state);anchorPlan()}},(dx,dz)=>view==='3d'&&scene?scene.groundDelta(dx,dz):{x:dx,z:dz},choosePosition,{write:command=>live.send(command),available:()=>!!scene,in3D:()=>view==='3d',player:()=>scene?.player,face:faceTelevision,restore:()=>{document.querySelector('.viewer').classList.remove('tv-focused');scene?.restoreView()}},state=>{if(starting)queuedLayout=state;else {primaryResident.layout(state);house.setup(state)}},()=>primaryResident.interrupt(),{
  playerFeedback:feedback,
  hasGuest:()=>house.state().visible&&!house.modelError,
  sitPlayer(id){
@@ -181,6 +365,7 @@ function locateWindow(w){
  const x=wall.axis==='x'?u:wall.at,z=wall.axis==='x'?wall.at:u;
  if(view==='2d')planCamera.locate(x,z);
  else if(scene){furnishings.tv.leaveFocus();scene.locateWindow(x,z,wall.outer);$('wallmode').value='full';render()}
+ if(matchMedia(phoneLayout).matches)furnishings.open(false);
 }
 function selectWindow(id){
  if(!furnishings.editing()||choosing)return;
@@ -189,6 +374,7 @@ function selectWindow(id){
 furnishings.selectWindow=selectWindow;
 function showPage(name){
  const pages={furniture:'placed-page',library:'library-page',windows:'window-body',materials:'material-body'};
+ const mobile=matchMedia(phoneLayout).matches;
  if(page!==name){
   if(name!=='furniture')furnishings.clearSelection();
   $('furniture-body').scrollTop=0;
@@ -200,6 +386,7 @@ function showPage(name){
  }
  $('furniture-body').hidden=$('furniture-status').hidden=!['furniture','library'].includes(page);
  $('surface-status').hidden=page!=='materials';$('furniture-panel').dataset.tab=page;render();
+ if(mobile)$(name==='windows'||name==='materials'?pages[name]:'furniture-body').scrollTop=0;
 }
 for(const b of document.querySelectorAll('.drawer-tabs button'))b.onclick=()=>showPage(b.id.slice(4));
 $('to-library').onclick=()=>showPage('library');
@@ -221,9 +408,10 @@ const live=roomLive(state=>{
 },event=>{
  furnishings.refreshIfNew(event.furniture);if(event.settings>revision)void read();
 },message=>{$('message').textContent=message});
-function faceTelevision(id){
+function faceTelevision(id,toggle=false){
+ locator.dismiss();
  if(!scene)return;
- if(scene.player)$('view3d').click();
+ if(scene.player){scene.faceScreen(id,toggle);return}
  if(!$('furniture-panel').hidden)$('furniture-close').click();
  furnishings.dismiss();view='3d';document.querySelector('.viewer').classList.add('tv-focused');render();scene.faceScreen(id);
  document.querySelector('.viewport').focus({preventScroll:true});
@@ -233,7 +421,8 @@ async function choosePosition(asset,item,moving,onSurface){
  const previous=view;
  choosing=true;view='2d';document.querySelector('.viewer').classList.add('choosing-position');
  $('placement-title').textContent=(moving?'移动':'摆放')+' · '+asset.name;
- $('placement-hint').textContent=onSurface?'点击座垫或台面，按该处的模型表面高度摆放。':'点击地面确认，也可用方向键微调后按 Enter。';
+ const touch=matchMedia('(max-width:850px), (pointer:coarse)').matches;
+ $('placement-hint').textContent=touch?(onSurface?'点座垫或台面，按表面高度摆放':'点地面确认位置'):onSurface?'点击座垫或台面，按该处的模型表面高度摆放。':'点击地面确认，也可用方向键微调后按 Enter。';
  $('placement-bar').hidden=false;planCamera.showAll();render();
  document.querySelector('.viewport').focus({preventScroll:true});
  try{return await picker.pick(asset,item,onSurface?(x,z)=>scene?.surfaceAt(x,z,item.id):null)}
@@ -254,12 +443,16 @@ function render(){
  const flat=view==='2d',wall=$('wallmode').value,inside=!!scene?.player&&!flat;
  $('view-first').setAttribute('aria-pressed',String(inside));
  $('view-first').disabled=!scene||edit||choosing;
- $('stage').hidden=flat; $('plan').hidden=!flat; $('left').hidden=$('right').hidden=flat; $('wallmode').hidden=flat;
+ $('stage').hidden=flat; $('plan').hidden=!flat; $('left').hidden=$('right').hidden=flat; $('wall-field').hidden=flat||inside;
  $('view2d').setAttribute('aria-pressed',flat); $('view3d').setAttribute('aria-pressed',!flat&&!inside);
+ syncViewPicker($(flat?'view2d':inside?'view-first':'view3d'));
  const shown=effectiveDoors(),allOpen=shown.size===doorLeaves.length;
+ syncWallChoices();
+ const doorsLabel=roomReady?'已开 '+shown.size+' / '+doorLeaves.length+' 扇':'正在连接';
+ if($('door-status').textContent!==doorsLabel)$('door-status').textContent=doorsLabel;
  $('doors').disabled=!roomReady;
  $('doors').setAttribute('aria-pressed',allOpen?'true':shown.size?'mixed':'false');
- $('doors').textContent=allOpen?'门扇打开':shown.size?'部分门打开':'门扇关闭';
+ $('doors').textContent=allOpen?'全部关闭':shown.size?'打开剩余门扇':'全部打开';
  $('doors').title=allOpen?'关闭全部门':'打开全部门';
  $('status').textContent=savingSurface?'保存中':readNotice?'未同步':revision<0?'连接中':'已同步';
  $('status').toggleAttribute('data-ok',!savingSurface&&!readNotice&&revision>=0);
@@ -316,12 +509,9 @@ async function changeSurface(key,scope,id,name){
  }catch(e){look=before;status.textContent=e.message}
  finally{savingSurface=false;render();void read()}
 }
-$('resident-locate').onclick=()=>{
- const p=primaryResident.sample();if(!p||p.motion==='away')return;
- if(view==='2d')planCamera.locate(p.x,p.z);
- else if(scene){furnishings.tv.leaveFocus();$('wallmode').value='cut';scene.locate(p.x,p.z);render()}
-};
+$('resident-locate').onclick=()=>locator.locate(primaryResident.sample());
 function enterFirst(reset=false){
+ locator.dismiss();
  if(!scene||choosing||furnishings.editing())return;
  if(!$('watch-chat').hidden)$('watch-leave').click();
  if(!$('furniture-panel').hidden)$('furniture-close').click();
@@ -332,8 +522,8 @@ function enterFirst(reset=false){
 $('view-first').onclick=()=>{if(scene?.player)$('first-options').open=!$('first-options').open;else enterFirst()};
 $('first-reset').onclick=()=>enterFirst(true);
 $('first-exit').onclick=()=>$('view3d').click();
-$('view2d').onclick=()=>{scene?.endWalk();view='2d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
-$('view3d').onclick=()=>{scene?.endWalk();view='3d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
+$('view2d').onclick=()=>{locator.dismiss();scene?.endWalk();view='2d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
+$('view3d').onclick=()=>{locator.dismiss();scene?.endWalk();view='3d';rememberView();render();document.querySelector('.viewport').focus({preventScroll:true})};
 function changeDoors(next,id,open){
  if(!roomReady)return;
  if(privacy&&(id==='all'||id==='bath'))doorReleased=true;
@@ -363,6 +553,23 @@ function applyLayout(){
 }
 installJournal();
 const stateSync=stateClient(primaryResident,house,lights,furnishings.tv,refreshResident,other=>scene?.visibleWear(other));
+const showDrink=installDrinks({client:stateSync,climate,feedback,player:()=>scene?.player,
+ people:()=>[primaryResident.sample(),house.state().visible&&!house.modelError?house.sample():null]});
+document.addEventListener('home:near-use',({detail:{type,id,other}})=>{
+ if(!scene?.player)return;
+ if(type==='vending'||type==='give')return showDrink(type,other);
+ if(type==='mail'){
+  $('journal-open').click();
+  $('journal')?.querySelector('[data-tab="notes"]')?.click();
+ }else if(type==='tv'){
+  const layout=furnishings.model(),item=layout.items.find(x=>x.id===id);
+  const asset=item&&layout.assets.find(x=>x.id===item.assetId);
+  if(asset)furnishings.tv.inspect(item,asset);
+ }else if(type==='closet'){
+  const b=$('quick-cabinet');
+  b.dataset.cabinet=id;b.dataset.guest=other?'1':'0';b.click();
+ }
+});
 installDialogue(()=>{
  const eye=scene?.player;
  return eye?{room:playerRoom(eye),seated:eye.stage==='seated'}:null;
@@ -381,5 +588,5 @@ try{
  view='2d'; $('view3d').disabled=true;
  graphicsNotice='当前设备无法启用三维渲染，已显示全屋平面图。';
 }
-render();await checkpoint();reveal();
+render();await checkpoint();reveal();climate.loaded();
 everyActive(()=>{if(!document.hidden&&view==='3d')scene?.tick()},25000);

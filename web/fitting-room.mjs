@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {request,notifyHousehold} from './household.mjs';
-import {owner,locker,options,fitting,inspectCloth} from './closet-rules.mjs';
+import {owner,locker,wornStatus,options,fitting,inspectCloth} from './closet-rules.mjs';
 import {maxModelBytes} from './glb-format.mjs';
 import {names,shelves} from './routine-items.mjs';
 
@@ -27,10 +27,10 @@ async function upload(c,meta,buffer){
  if(!r.ok)throw Object.assign(Error(d.error||'衣鞋导入失败。'),{current:d.current});
  return d;
 }
-export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null){
+export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null,visibleWear=()=>undefined){
  const dialog=document.createElement('dialog');
  dialog.className='hm hm-modal fr';dialog.setAttribute('aria-labelledby','fr-title');
- dialog.innerHTML=`<div class="hm-top"><div><div class="hm-eye">住户设置　 /　 本机私藏</div><h2 id="fr-title">我的衣柜</h2></div>
+ dialog.innerHTML=`<div class="hm-top"><div><div class="hm-eye">住户设置　 /　 本机私藏</div><h2 id="fr-title">自定义衣鞋</h2></div>
  <button data-act="close">关闭</button></div><div class="fr-roles"></div><div class="fr-content"></div>
  <p class="fr-status" role="status" aria-live="polite"></p>`;
  const $=s=>dialog.querySelector(s),all=s=>[...dialog.querySelectorAll(s)];
@@ -46,7 +46,19 @@ export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null)
  dialog.oncancel=e=>{if(busy||editing){e.preventDefault();if(!busy)list()}};
  const suspend=()=>dialog.close();
  window.addEventListener('home:suspend',suspend);
- dialog.onclose=()=>{clear();dialog.remove();window.removeEventListener('home:suspend',suspend)};
+ function refreshWear(){
+  if(!cfg||editing||!dialog.open)return;
+  const shelf=locker(cfg,key());
+  for(const row of dialog.querySelectorAll('.fr-item')){
+   const item=shelf.items.find(v=>v.id===row.dataset.id);
+   if(item)row.querySelector('small').textContent=caption(item,shelf[kind]===item.id);
+  }
+ }
+ function caption(item,on){
+  return wornStatus(item,on,visibleWear(guest),sample(guest))+' · '+names[item.slot]+'版型';
+ }
+ document.addEventListener('home:wear-visible',refreshWear);
+ dialog.onclose=()=>{document.removeEventListener('home:wear-visible',refreshWear);clear();dialog.remove();window.removeEventListener('home:suspend',suspend)};
  document.body.append(dialog);dialog.showModal();
  function lock(on){
   busy=on;body.inert=roles.inert=on;dialog.setAttribute('aria-busy',String(on));
@@ -67,8 +79,8 @@ export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null)
   list();status(tip);await update(c);
  }
  function list(){
-  clear();editing=false;existing=null;roles.hidden=false;status();
-  $('#fr-title').textContent='我的衣柜';
+  clear();editing=false;existing=null;roles.hidden=false;status();body.scrollTop=0;
+  $('#fr-title').textContent='自定义衣鞋';
   $('[data-act=close]').textContent='关闭';
   roles.replaceChildren();
   for(const who of [false,true]){
@@ -93,7 +105,7 @@ export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null)
    row.className='fr-item';row.dataset.id=item.id;
    row.innerHTML='<i>'+symbol(kind)+'</i><div class="fr-label"><strong></strong><small></small></div><div class="fr-controls"></div>';
    row.querySelector('strong').textContent=item.name;
-   row.querySelector('small').textContent=(!item.enabled?'已停用':on?'已穿上':'已入柜')+' · '+names[item.slot]+'版型';
+   row.querySelector('small').textContent=caption(item,on);
    for(const [act,title] of [[on?'release':'pick',on?'换回':'穿上'],['edit','试穿与编辑'],['toggle',item.enabled?'停用':'启用'],['remove','删除']]){
     if(!item.enabled&&!['toggle','remove'].includes(act))continue;
     const b=document.createElement('button');b.textContent=title;b.dataset.act=act;
@@ -141,10 +153,10 @@ export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null)
   }catch(e){info.textContent='试穿未通过';$('.fr-placeholder').hidden=false;throw e}
  }
  async function editor(item){
-  clear();status();existing=item;editing=true;roles.hidden=true;
+  clear();status();existing=item;editing=true;roles.hidden=true;body.scrollTop=0;
   const shoe=kind==='shoe';
   $('#fr-title').textContent=(item?'调整':'添加')+categories[kind]+' · '+name(cfg,guest);
-  $('[data-act=close]').textContent='返回衣柜';
+  $('[data-act=close]').textContent='返回自定义衣鞋';
   body.innerHTML=`<div class="fr-editor">
     <div class="fr-left"><div class="fr-preview"><canvas aria-label="住户试穿预览"></canvas><div class="fr-placeholder">`+symbol(kind)+`<span>选择文件后在这里试穿</span></div>
     <div class="fr-views">`+views.map((v,i)=>'<button data-view="'+i+'">'+v+'</button>').join('')+`</div></div>
@@ -210,7 +222,7 @@ export async function openFittingRoom(guest=false,update=()=>{},sample=()=>null)
    if(warning&&!confirm(warning+'\n仍要按当前分类保存吗？'))return;
    const meta={owner:key(),...fields(),name:title,equip:save==='equip'};
    const data=existing?await write({...meta,id:existing.id,op:'adjust'}):await upload(cfg,meta,raw);
-   await adopt(data,meta.equip?'已保存并穿上。':'已保存到该角色的本机衣柜。');
+   await adopt(data,meta.equip?'已保存穿搭选择。':'已保存到该角色的本机衣柜。');
   });
   const row=b.closest('.fr-item');
   if(row)return job(async()=>{

@@ -12,12 +12,15 @@ import {outfitFit} from './outfit-fit.mjs';
 import {currentLook} from './closet-rules.mjs';
 import {dresser} from './wear.mjs';
 import {stockEyelids} from './resident-eyes.mjs';
+import {avatarChannels} from './avatar-channels.mjs';
 import {residentExpression} from './resident-expression.mjs';
 import {rigControl} from './resident-rig.mjs';
 import {turnLimit} from './resident-stride.mjs';
 import {handheld,usingPhone} from './resident-phone.mjs';
+import {motionPlayer} from './custom-motion.mjs';
 import {slice} from './home-runtime.mjs';
 
+import {watchPrecision} from './resident-lod.mjs';
 import {motionFit,keyboardFit} from './motion-fit.mjs';
 import {motionBank,createMotion} from './motion-blend.mjs';
 import {activityProps} from './motion-props.mjs';
@@ -53,9 +56,14 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
  const original=()=>!layered&&!pinned()&&(generic||document.documentElement.dataset[guest?'guestOriginal':'mainOriginal']==='1');
  const actor=new T.Group(),body=new T.Group();actor.name=guest?'同住者':'主住户';actor.visible=false;actor.add(body);scene.add(actor);
  const contact=soleContacts(actor);
- let guard,feet,phone,head;
+ let guard,feet,phone,head,visual;
  let reaction=null,cover;
  const localHit=new T.Vector3();
+ // Reuse the local smile and nod, without creating a touch chat turn.
+ document.addEventListener('home:gift',e=>{
+  if(!actor.visible||guest!==(e.detail.resident==='companion'))return;
+  reaction={kind:'pat',gift:true,side:guest?-1:1,at:performance.now()};redraw();
+ });
  function touch(ray,time){
   const volume=pickVolumes[0];if(!head||!volume||!actor.visible)return;
   pickSphere.center.copy(volume.point).applyMatrix4(head.matrixWorld);pickSphere.radius=volume.r;
@@ -69,7 +77,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   reaction={kind,side:x>0?1:-1,at:time};return kind;
  }
  const pickVolumes=[],pickSphere=new T.Sphere(),pickHit=new T.Vector3();
- let capture,rig,ready,hands,props,retriedAt=0,loading=false,height,scale=1,seatHip,base=0,contactKey='',contactReady=false,lastTime=0;
+ let custom,capture,rig,ready,hands,props,retriedAt=0,loading=false,height,scale=1,seatHip,base=0,contactKey='',contactReady=false,lastTime=0;
  let notice=false,facing;
  const from=new T.Vector3();
  const jointBlend=[],hipBlend=new T.Vector3();
@@ -81,17 +89,18 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   loading=true;
   try{
    const clips=motionBank();
-   const {template,dimensions,stock,fit,relative}=await profile.source.fit(guest);
+   const {template,dimensions,stock,fit,relative,row,level,fault}=await profile.source.fit(guest);
    layered=fit==='layered'||fit==='compact';compact=fit==='compact';
    ratio=relative||(guest?profile.scale():1);
    await slice();
    const unit=.981018/dimensions.height;
    const baseMesh=layered?canonicalMesh(template):null;
    if(!stock&&!layered)for(const root of template.children){root.position.multiplyScalar(unit);root.scale.multiplyScalar(unit)}
-   anatomy=prepareRig(template);
+   anatomy=prepareRig(template);custom=motionPlayer(anatomy,stage,redraw);
    if(stock)tail=tailPose(template);
    height=stock||layered?dimensions.height:.981018;scale=1.48*ratio/height;
-   rig=rigControl(template,anatomy.ankle);props=activityProps(actor,anatomy.bones,furniture);hands=gestures(template);expression=residentExpression(template,stock?stockEyelids(template):layered?eyelids(template):morphFace(template));guard=armGuard(template);
+   rig=rigControl(template,anatomy.ankle);props=activityProps(actor,anatomy.bones,furniture);hands=gestures(template);expression=residentExpression(template,stock?stockEyelids(template):layered?eyelids(template):avatarChannels(template).face);guard=armGuard(template);
+   let clothing;
    if(layered){
     spring=safeSpring(template,layeredSpring);
     const clothes=layeredOutfit(template,anatomy.bones,compact);
@@ -102,7 +111,8 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
     change=dresser(template,stage,redraw,spring,outfitFit(template,anatomy.bones));
    }else{
     generic=true;
-    change=dresser(template,stage,redraw,null,outfitFit(template,anatomy.bones,true));
+    clothing=outfitFit(template,anatomy.bones,true);
+    change=dresser(template,stage,redraw,null,clothing);
    }
    feet=['LeftFoot','RightFoot'].map(n=>anatomy.bones.get(n));
    head=anatomy.bones.get('Head');neutralHead=head.position.y;hipJoint=anatomy.bones.get('Hips');
@@ -120,6 +130,10 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
    ready=true;if(!layered)stage.dataset.residentWear='avatar';
    template.traverse(o=>{if(o.isMesh)o.castShadow=false});
    if(guest)profile.status('');else if(notice){document.getElementById('resident-model-status').textContent='';notice=false}
+   if(clothing&&row){
+    visual=watchPrecision({row,level,fault,guest,template,anatomy,clothing,unit,stage:profile.phoneStage||stage,
+     current:profile.source.current,redraw,refreshShadows});
+   }
    stage.dataset.residentLoaded='true';
   }catch(error){
     ready=false;retriedAt=performance.now()+15000;notice=true;
@@ -131,7 +145,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   if(p?.motion!=='lie')rest.clear();
   if(keyFit&&p?.motion!=='sit'){keyFit.draw(0,refreshShadows);keyFit=null;contactKey=''}
   actor.visible=!!p&&p.motion!=='away'&&!!ready;
-  if(!p||p.motion==='away'){change?.animate(null,0);props?.(null,0);phone?.pose(null);if(facing!==undefined)expression?.reset();facing=undefined;delete stage.dataset.residentMotion;delete stage.dataset.residentGesture;return false}
+  if(!p||p.motion==='away'){custom?.(null,time);change?.animate(null,0);props?.(null,0);phone?.pose(null);if(facing!==undefined)expression?.reset();facing=undefined;delete stage.dataset.residentMotion;delete stage.dataset.residentGesture;return false}
   if(loading){actor.visible=false;return false}
    if(!ready){void load();return false}
    if(change){
@@ -228,6 +242,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   if(reaction&&(time-reaction.at>1950||lie))reaction=null;
   if(reaction){p.touch=reaction;p.touchAge=(time-reaction.at)*.001;stage.dataset.reaction=reaction.kind}
   else if(stage.dataset.reaction){delete stage.dataset.reaction;delete p.touch;delete p.touchAge}
+  if(custom(p,time))stage.dataset.residentGesture='custom';
   expression.step(p,dt,facing,view,reduced.matches);
   const atKeyboard=sit&&p.kind==='desk'&&/电脑|游戏|galgame/i.test(p.label);
   fitMotion.pronate(atKeyboard?(layered&&!compact?.764:1)*T.MathUtils.smoothstep(mix,.42,.92):0);
@@ -239,6 +254,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   if(atKeyboard&&keyFit)fitMotion.pressKeys(keyFit,time/1000,mix);
   fitMotion.lane(p,actor,dt);hipJoint.updateWorldMatrix(true,true);fitMotion.feetAboveFloor(p,actor,body);phone.pose(p);props(p,hands.amount);
   if(spring&&!original())spring.step(p,dt,reduced.matches,sit?seat:null,mix);
+  visual?.pose(sit?seat:null,mix);
   contact(p,feet,anatomy.ankle*scale);
   return true;
  }
@@ -255,20 +271,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   await load();
   if(change&&!original()&&p?.wear){await change(p.wear,p,currentLook(guest,p.wear));if(!pinned())return change.prime(arrival)}
  }
- return {load,dress,step,actor,touch,rayDistance,projectPhone(camera){if(actor.visible)phone?.project(camera);else phone?.stop()},hidePhone(){phone?.stop()}};
-}
-
-// Optional channels on full-body imports. Do not infer eyelid UVs on unknown faces.
-function morphFace(root){
- const slots=[];
- root.traverse(m=>{
-  if(!m.morphTargetInfluences)return;
-  for(const [key,i] of Object.entries(m.morphTargetDictionary||{})){
-   const n=key.toLowerCase().replace(/[^a-z]/g,'');
-   if(/^(?:eye)?blink(?:left|right|l|r)?$/.test(n))slots.push([m.morphTargetInfluences,i,0]);
-   if(/^(?:mouth)?smile(?:left|right|l|r)?$/.test(n))slots.push([m.morphTargetInfluences,i,1]);
-  }
- });
- if(!slots.some(a=>!a[2]))return null;
- return (blink,x,y,smile=0)=>{for(const [v,k,s] of slots)v[k]=Math.max(0,Math.min(1,s?smile:blink))};
+ return {load,dress,step,actor,touch,rayDistance,
+  get precision(){return visual?.automatic?visual:null},get stature(){return ratio},
+  projectPhone(camera){if(actor.visible)phone?.project(camera);else phone?.stop()},hidePhone(){phone?.stop()}};
 }

@@ -28,6 +28,9 @@ function announce(type,to=''){
 }
 function beat(){
  if(!owned)return;
+ // A storage event can be queued behind this timer. Never overwrite the
+ // new tab's claim with the previous tab's heartbeat while it is in flight.
+ if(!fallbackOwner()){park('peer');return}
  try{localStorage.setItem(key,JSON.stringify({id,at:Date.now()}))}catch{}
  announce('active');
 }
@@ -44,7 +47,8 @@ function visible(){
  switchRuntime(run,fallbackOwner);
  if(!run||boot)return;
  if(page.dataset.welcome==='1'){
-  boot=import('./model-panel.mjs').then(m=>m.firstRun()).then(()=>{
+  boot=import('./model-panel.mjs').then(m=>retired?null:m.firstRun()).then(()=>{
+   if(retired)return;
    page.dataset.welcome='0';boot=null;visible();
   }).catch(()=>{progress('首次设置未完成，请重试。',0);$('home-retry').hidden=false});
   return;
@@ -70,8 +74,11 @@ function park(next=''){
  for(const dialog of document.querySelectorAll('dialog:modal')){
   if(dialog.id==='tv-dialog')$('tv-close').click();else dialog.close();
  }
- // A hidden tab still owns its room and can resume immediately. Only
- // retire GL when a different window is actually taking ownership.
+ // Closing the onboarding dialog leaves firstRun awaiting its start button.
+ // On reacquisition reload the host's welcome flag: the other window may
+ // already have completed onboarding. Ordinary tab hiding never calls park.
+ if(page.dataset.welcome==='1'){retired=true;screen='loading'}
+ // Only retire GL when a different window is actually taking ownership.
  if(next&&boot&&document.querySelector('#stage canvas')){
   retired=true;screen='loading';
   window.dispatchEvent(new Event('home:retire'));
@@ -100,6 +107,7 @@ async function enter(force){
   }catch{/* A failed probe grants no ownership. The actual enter is still checked. */}
  }
  if(leaving){release?.();return}
+ if(!fallbackOwner())return;
  explicit=force;
  if(force)requestTransfer();
  owned=true;takeover=false;other='';beat();
@@ -122,12 +130,18 @@ async function acquire(force=false){
   }else{
    const prior=read();
    if(!force&&prior&&Date.now()-prior.at<6000)return;
-   localStorage.setItem(key,JSON.stringify({id,at:Date.now()}));
-   await new Promise(r=>setTimeout(r,90));
-   if(fallbackOwner())await enter(force);
+   // On HTTP, a simultaneous heartbeat may have won the write and then
+   // removed its own lease on receiving our claim. Retry only an empty
+   // lease, never steal a second explicit takeover from another tab.
+   for(let round=0;round<(force?2:1)&&!leaving;round++){
+    localStorage.setItem(key,JSON.stringify({id,at:Date.now()}));
+    await new Promise(r=>setTimeout(r,90));
+    if(fallbackOwner()){await enter(force);break}
+    if(read())break;
+   }
   }
  }catch(e){console.warn('家 · 窗口接管失败',e)}
- finally{waiting=false;if(!owned&&!leaving)parked()}
+ finally{waiting=false;takeover=false;if(!owned&&!leaving)parked()}
 }
 function receive(m){
  if(!m||m.id===id||leaving||m.to&&m.to!==id)return;

@@ -26,6 +26,9 @@ watch-vision-*.json
 
 # Imports live in the local home directory outside this tree.
 home-models/
+home-motions/
+motion-library.json
+home-weather-v1.json
 local-library.json
 avatars/
 *.display

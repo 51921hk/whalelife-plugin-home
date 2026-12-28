@@ -21,16 +21,23 @@ export function metabolism(s,active,now=new Date(),nightAllowed=true,cfg){
  s.updatedAt=now.toISOString();
  return s;
 }
+export function refreshment(s){
+ s.energy=Math.min(100,s.energy+2);
+ s.mood=Math.min(100,s.mood+3);
+ return s;
+}
 export function companionClock(dir,plan){
  const file=path.join(dir,'vitals-v1.json');
  let s=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{energy:78,mood:72,sleep:'awake',updatedAt:new Date().toISOString()};
  let saved=0;
- return (visiting=false)=>{
+ function read(visiting=false,drink=false){
   const now=new Date();
   metabolism(s,plan.current().active,now,!visiting,plan.policy?.());
-  if(now.getTime()-saved>=60000){
+  if(drink)refreshment(s);
+  if(drink||now.getTime()-saved>=60000){
    fs.writeFileSync(file+'.tmp',JSON.stringify(s));fs.renameSync(file+'.tmp',file);saved=now.getTime();
   }
   return {...s};
- };
+ }
+ return Object.assign((visiting=false)=>read(visiting),{refreshment:visiting=>read(visiting,true)});
 }

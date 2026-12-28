@@ -71,8 +71,8 @@ test('03 | independent holds survive clothing revisions and expire for the affec
 });
 async function query(p){
  const snapshot=describe('primary',capture(p),'scene',{},television(),'',null,Date.now());
- let tool;registerHomeNow({tools:{registerTransient:t=>tool=t}},()=>modelView(snapshot));
- return (await tool.run({scope:'now'},{})).content;
+ let tool;registerHomeNow({sessions:{current:async()=>'live'},tools:{registerTransient:t=>tool=t}},()=>modelView(snapshot));
+ return (await tool.run({scope:'now'},{id:'live',channel:'web',permission:'ask',personaId:'owner'})).content;
 }
 test('04 | a brake in a different room cannot describe the destination as furniture',async()=>{
  const v=await query({x:8.25,z:3.593,room:'foyer',place:'玄关',motion:'idle',kind:'pause'});

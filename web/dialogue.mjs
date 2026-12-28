@@ -1,5 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
-import {awake} from './home-runtime.mjs';
+import {drinkById} from './drink-menu.mjs';
+import {awake,phoneLayout,clientId} from './home-runtime.mjs';
 
 export function locationCard(p){
  if(!p)return {room:'正在定位',action:'等待住户状态',point:'',goal:''};
@@ -18,10 +19,82 @@ const node=(type,value,cls)=>{
  el.textContent=value;
  return el;
 };
+export function quickTopics(p,sky,inventory,role,now=Date.now()){
+ const prompts=[];
+ const g=inventory?.gifts?.[role==='companion'?1:0];
+ const gift=g?.resident===role&&now>=g.at&&now-g.at<600000&&drinkById(g.id);
+ const held=drinkById(inventory?.held);
+ if(gift)prompts.push(['刚才的'+gift.name,'刚才给你带的'+gift.name+'，喜欢这个口味吗？']);
+ else if(held)prompts.push(['想喝点什么？','我从街角带了'+held.name+'回来，你想尝尝吗？']);
+ const task=p?.motion==='walk'?['去哪儿呀','你正往哪儿走呀？']:
+  ({sofa:['一起坐坐','我过来陪你坐一会儿好吗？'],tv:['正在看什么','你现在看的节目讲到哪里了？'],
+   kitchen:['厨房里','今天打算做什么好吃的？'],meal:['味道如何','这顿饭吃得怎么样？'],
+   desk:['聊聊手头的事','你在电脑上忙什么呀？'],window:['窗外的风景','站在窗边看到了什么？']})[p?.kind];
+ prompts.push(task||[p?.room?'聊聊'+p.room:'现在在忙什么','你现在在做什么呀？']);
+ prompts.push(({rain:['窗外的雨','下雨天你最喜欢在家做什么？'],snow:['一起看雪','外面下雪了，要一起看看吗？'],
+  cloud:['阴天的安排','这种阴天，想在家里做点什么？'],sun:['晴天散步','天气这么晴，想去街上走走吗？']})[sky]||['今日心情','今天心情怎么样？']);
+ return prompts;
+}
 export function installDialogue(player=()=>null){
  const $=id=>document.getElementById(id),panel=$('home-chat'),toggle=$('dialogue-open');
  const input=$('talk-input'),feed=$('talk-feed'),send=$('talk-send'),stop=$('talk-stop');
  const tabs=['primary','companion'],names=() =>[$('primary-name').textContent||'大肥鱼',$('guest-name').textContent||'同住者'];
+ const bar=$('talk-topics'),details=$('talk-details');
+ const phone=window.matchMedia?.(phoneLayout);
+ let detailed=false,follow=true;
+ function expand(open){
+  detailed=open;
+  details.setAttribute('aria-expanded',String(open));
+  details.setAttribute('aria-label',open?'收起住户状态':'展开住户状态');
+ }
+ details.onclick=()=>expand(!detailed);
+ // The software keyboard can resize only the visual viewport. Leave pinch zoom alone.
+ function fitScreen(){
+  if(panel.hidden||!phone?.matches)return;
+  const view=window.visualViewport;
+  if(!view||view.scale!==1)return;
+  panel.style.setProperty('--chat-top',view.offsetTop+'px');
+  panel.style.setProperty('--chat-height',view.height+'px');
+ }
+ window.visualViewport?.addEventListener('resize',fitScreen);
+ window.visualViewport?.addEventListener('scroll',fitScreen);
+ window.addEventListener('resize',fitScreen);
+ feed.addEventListener('scroll',()=>{follow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<48});
+ let feedWidth=0;
+ if(typeof ResizeObserver==='function')new ResizeObserver(([box])=>{
+  if(panel.hidden||!phone?.matches)return;
+  // A rotation can wrap a draft onto another line without firing input.
+  if(feedWidth!==box.contentRect.width){
+   feedWidth=box.contentRect.width;
+   if(input.value){
+    resize();
+    // After rewrapping a long draft the previous scroll offset can hide the caret.
+    if(document.activeElement===input&&input.selectionStart===input.value.length)input.scrollTop=input.scrollHeight;
+   }
+  }
+  if(follow)feed.scrollTop=feed.scrollHeight;
+ }).observe(feed);
+ let weather,inventory,topicKey='';
+ function topics(p){
+  bar.hidden=!player();
+  if(bar.hidden)return;
+  const list=quickTopics(p,weather,inventory,resident),stamp=JSON.stringify(list);
+  if(stamp===topicKey)return;
+  topicKey=stamp;
+  bar.replaceChildren(...list.map(([label,text])=>{
+   const b=node('button',label);b.type='button';b.title=text;b.disabled=!key||busy||!!pending;
+   b.onclick=()=>{
+    if(!key||busy||pending)return;
+    const draft=input.value;input.value=text;void transact('send');
+    if(draft){input.value=draft;resize()}
+   };return b;
+  }));
+ }
+ document.addEventListener('home:drink',e=>{inventory=e.detail;if(canShow())card()});
+ document.addEventListener('home:environment',e=>{
+  const sky=e.detail?.climate?.weather;
+  if(sky&&sky!==weather){weather=sky;if(canShow())card()}
+ });
  const quote=$('talk-quote'),greetings=new Map();
  let focusReply=false,spokenId='',minimized=false;
  function showGreeting(){
@@ -36,14 +109,23 @@ export function installDialogue(player=()=>null){
  const seen=new Set();
  const drafts=new Map(),cleared=new Map();
  const pulse=on=>document.dispatchEvent(new CustomEvent('home:dialogue',{detail:on}));
- function status(line,retry=false){
+ function status(line,retry=false,connected=false){
+  $('talk-state').classList.toggle('connected',connected);
   put($('talk-state'),line);$('talk-retry').hidden=!retry;
  }
- const link=()=>status((resident==='primary'?'主住户会话':'同住者独立会话')+(live?' · 已同步现场状态':' · 可用 home_now 查询'));
+ const link=()=>status((resident==='primary'?'主住户会话':'同住者独立会话')+(live?' · 已同步现场状态':' · 可用 home_now 查询'),false,true);
  function card(){
   const data=last?.[tabs.indexOf(resident)],timeout=performance.now()-poseAt>4100;
-  const v=locationCard(timeout?null:data);
-  for(const [t,s] of tabs.entries())put($('talk-'+s),names()[t]);
+  const v=locationCard(timeout?null:data);topics(timeout?null:data);
+  const labels=names();
+  for(const [t,s] of tabs.entries()){
+   const tab=$('talk-'+s),label=labels[t];
+   if(tab.title!==label){
+    put(tab,label);tab.title=label;
+    const role=t?'同住者':'主住户';
+    tab.setAttribute('aria-label',label===role?role:role+' · '+label);
+   }
+  }
   put($('talk-room'),v.room);put($('talk-goal'),v.goal);put($('talk-action'),v.action);
   $('talk-action').title=v.action;$('talk-goal').title=v.goal;
   put($('talk-position'),v.point);
@@ -60,8 +142,9 @@ export function installDialogue(player=()=>null){
   stale=setTimeout(card,4200);
  });
  function controls(){
+  for(const b of bar.children)b.disabled=!key||busy||!!pending;
   input.disabled=!key;
-  send.disabled=!key||busy||!input.value.trim();
+  send.disabled=!key||busy||!!pending||!input.value.trim();
   send.hidden=!!pending;stop.hidden=!pending;stop.disabled=busy;
  }
  const stamp=at=>at?new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'';
@@ -83,15 +166,16 @@ export function installDialogue(player=()=>null){
   p.append(quick);feed.replaceChildren(p);
  }
  function resize(){
-  input.style.height='auto';input.style.height=Math.min(104,input.scrollHeight)+'px';controls();
+  input.style.height='auto';input.style.height=Math.min(104,input.scrollHeight+(phone?.matches?2:0))+'px';controls();
  }
  async function rpc(op,extra={}){
-  const rev=seq;
+  const rev=seq,generation=sequence;
   const res=await fetch('./dialogue',{method:'POST',cache:'no-store',
    headers:{'content-type':'application/json'},body:JSON.stringify({op,resident,key,...extra}),
    signal:AbortSignal.any([request.signal,AbortSignal.timeout(11000)])});
   const d=await res.json();
-  if(rev!==seq||!canShow())return;
+  // Stop may finish before a previous poll. Discard it before touching the UI or key.
+  if(rev!==seq||!canShow()||(op==='poll'&&generation!==sequence))return;
   if(d.changed){key='';pending=null;feed.replaceChildren();status('会话已切换，请重新连接后确认消息',true);return}
   if(d.error||!res.ok){status(d.error||'连接失败',true);return}
   return d;
@@ -140,12 +224,13 @@ export function installDialogue(player=()=>null){
   controls();
  }
  async function transact(op){
-  clearTimeout(timer);
   const rev=seq,text=input.value.trim();
   if(op==='send'&&(!text||!key||busy||pending))return;
+  // A rejected Enter must leave the existing reply's next poll intact.
+  clearTimeout(timer);
   const generation=++sequence;
   if(op!=='poll'){busy=true;controls()}
-  const extra=op==='send'?{text,id:crypto.randomUUID()}:op==='stop'?{id:pending}:{};
+  const extra=op==='send'?{text,id:clientId()}:op==='stop'?{id:pending}:{};
   if(op==='send'){
    const scene=player();
    spokenId=scene?extra.id:'';
@@ -187,8 +272,11 @@ export function installDialogue(player=()=>null){
  }
  function connect(role){
   pause();resident=role;request=new AbortController();
+  follow=true;expand(false);fitScreen();
   for(const s of tabs)$('talk-'+s).setAttribute('aria-pressed',String(s===role));
-  input.value=drafts.get(role)||'';input.placeholder='给'+who()+'发消息…';resize();
+  input.value=drafts.get(role)||'';
+  input.placeholder=phone?.matches&&Array.from(who()).length>7?'输入消息…':'给'+who()+'发消息…';
+  resize();
   showGreeting();card();pulse(true);status('正在连接会话…');void transact('open');
  }
  function hide(){
@@ -212,11 +300,11 @@ export function installDialogue(player=()=>null){
   focusReply=true;panel.hidden=false;toggle.setAttribute('aria-expanded','true');
   last=null;connect(role);clamp();
  });
- document.addEventListener('home:walk-end',()=>{spokenId='';greetings.clear();showGreeting();if(minimized)hide()});
+ document.addEventListener('home:walk-end',()=>{bar.hidden=true;spokenId='';greetings.clear();showGreeting();if(minimized)hide()});
  toggle.onclick=()=>{
   if(!panel.hidden)return minimize();
   panel.hidden=false;toggle.setAttribute('aria-expanded','true');
-  if(minimized){minimized=false;clamp();return}
+  if(minimized){minimized=false;fitScreen();clamp();return}
   last=null;connect(resident);clamp();
  };
  $('talk-hide').onclick=()=>{minimize();toggle.focus({preventScroll:true})};
@@ -250,13 +338,13 @@ export function installDialogue(player=()=>null){
  const handle=$('talk-handle');
  let drag;
  function clamp(x=panel.offsetLeft,y=panel.offsetTop){
-  if(panel.hidden||(!drag&&!panel.style.left))return;
+  if(panel.hidden||phone?.matches||(!drag&&!panel.style.left))return;
   panel.style.left=Math.max(6,Math.min(x,panel.offsetParent.clientWidth-panel.offsetWidth-6))+'px';
   panel.style.top=Math.max(6,Math.min(y,panel.offsetParent.clientHeight-panel.offsetHeight-6))+'px';
   panel.style.bottom=panel.style.right='auto';
  }
  handle.onpointerdown=e=>{
-  if(e.target.closest('button')||e.button!==0)return;
+  if(phone?.matches||e.target.closest('button')||e.button!==0)return;
   drag={x:e.clientX-panel.offsetLeft,y:e.clientY-panel.offsetTop};
   handle.setPointerCapture(e.pointerId);
  };

@@ -10,6 +10,23 @@ export async function bridge(cmd,signal){
  if(!r.ok)throw Error(value.error||'连接暂不可用');
  return value;
 }
+
+// Keep local form validation in step with bridge.ts. The server revalidates every request.
+export function validLinkAddress(value){
+ const match=/^http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})\/?$/.exec(value.trim());
+ return !!match&&Number(match[1])>=1&&Number(match[1])<=65535;
+}
+export function linkFeedback(op,result,dirty){
+ const {online,message,settings}=result;
+ if(op==='save'){
+  if(!settings.enabled)return '已保存 · 连接已关闭';
+  if(!online)return '已保存 · '+message;
+  return settings.daily?'已保存 · 同步日常活动与做客进出':'已保存 · 不同步日常活动与做客进出';
+ }
+ const status=online?'测试通过':'测试结果 · '+message;
+ const off=!settings.enabled?' · 连接开关已关闭':'';
+ return status+off+(dirty?' · 更改尚未保存':'');
+}
 function free(p){
  return p&&!p.leaving&&!p.handset&&!p.sleeping&&!p.watchTV&&!p.companion&&!p.touch&&
   (p.motion==='idle'&&!p.entryAction&&!['wardrobe','shoes','entryMirror','wash','groom','bathroom','cook','tidy'].includes(p.kind)&&!p.chore&&!p.mirror&&!p.worktop||p.motion==='sit'&&p.kind==='sofa'&&p.transfer>=.98);
@@ -23,8 +40,9 @@ export function socialPanel(house){
  const chat=$('duo-chat'),delay=$('duo-delay'),hint=$('duo-state'),lines=$('duo-lines');
  let link,check,convo,until=0,enter='',glance=0,next=0,hide,editing=false;
  const work=new Set();
+ $('duo-dismiss').onclick=()=>{clearTimeout(hide);lines.hidden=true};
  const show=(a,b)=>{
-  lines.textContent=(a?'主住户：'+a+'\n':'')+(b?'同住者：'+b:'');lines.hidden=false;
+  $('duo-text').textContent=(a?'主住户：'+a+'\n':'')+(b?'同住者：'+b:'');lines.hidden=false;$('duo-text').scrollTop=0;
   clearTimeout(hide);hide=setTimeout(()=>lines.hidden=true,12500);
  };
  async function sync(cmd){

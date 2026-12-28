@@ -1,5 +1,6 @@
 /*! Copyright (c) 2026 WhaleLife Home contributors. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
 import {watchFrames,recentLines} from './watch-frames.mjs';
+import {clientId} from './home-runtime.mjs';
 export async function shelfRequest(cmd,signal){
  const r=await fetch('./media-shelf',cmd?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cmd),keepalive:cmd.op==='progress',signal}:{cache:'no-store',signal});
  const j=await r.json();if(!r.ok)throw Error(j.error||'读取片单失败');return j;
@@ -78,7 +79,15 @@ export function livingPlayer(screen,publish,status){
   publish(next,reason);
   if(next==='playing')watchdog=setTimeout(()=>{if(video&&!video.paused)signal('waiting')},2000);
  }
- function save(ended=false){if(known&&video&&video.videoWidth&&Number.isFinite(video.currentTime)&&video.currentTime>0){lastSave=video.currentTime;void shelfRequest({op:'progress',source,position:video.currentTime,ended}).catch(()=>{})}}
+ // An earlier keepalive request can arrive after 'ended'. Order writes by
+ // the player's event sequence, including intentional rewinds and replays.
+ const writer=clientId();
+ let sequence=0;
+ function save(ended=false){
+  if(!known||!video?.videoWidth||!Number.isFinite(video.currentTime)||video.currentTime<=0)return;
+  lastSave=video.currentTime;
+  void shelfRequest({op:'progress',source,position:lastSave,ended,writer,sequence:++sequence}).catch(()=>{});
+ }
  function clear(forget=false){
   pendingAudio=false;
   ring.clear();subtitles=null;

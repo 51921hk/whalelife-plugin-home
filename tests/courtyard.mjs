@@ -18,7 +18,9 @@ function canvas(){
 const finishes={stone:{map:new T.Texture()},oak:{map:new T.Texture()}};
 globalThis.document={createElement:canvas};
 globalThis.matchMedia=()=>({matches:false});
-const garden=buildCourtyard({finish:name=>finishes[name]});
+// An installation with a starter pack still carries the old contact map.
+// Exercise the legacy cache callback; a larger lawn must not consume it.
+const garden=buildCourtyard({finish:name=>finishes[name]},id=>assert.fail('Stale cached projection: '+id));
 delete globalThis.matchMedia;
 delete globalThis.document;
 const {group}=garden;
@@ -32,7 +34,7 @@ const near=(y,expected)=>assert.ok(Math.abs(y-expected)<1e-5,`${y} ≠ ${expecte
 
 test('Porch supports both feet on the visit path and preserves the 2.2 m approach',()=>{
  for(const x of [12.04,12.18,12.32])for(const z of [12.54,12.67,12.83,12.98])near(top(x,z),-.012);
- for(const [z,y] of [[13.36,-.012],[13.39,-.016],[13.72,-.105],[14.2,-.185],[14.65,-.185],[15.09,-.185]])near(top(12.18,z),y);
+ for(const [z,y] of [[13.36,-.012],[13.39,-.016],[13.72,-.105],[14.2,-.185],[14.65,-.185],[15.09,-.185],[16.44,-.185],[17.35,-.185]])near(top(12.18,z),y);
  const stone=group.getObjectByName('limestone');
  // Check the full width, including potential intrusions from trees, seating or posts.
  for(const m of group.children){
@@ -41,14 +43,14 @@ test('Porch supports both feet on the visit path and preserves the 2.2 m approac
   for(let i=0;i<p.count;i++)if(p.getY(i)>-.185)
    assert.ok(p.getX(i)<11.1||p.getX(i)>13.3||p.getZ(i)<12.54||p.getZ(i)>14.8,m.name);
  }
- near(top(3,13.23),-.09);near(top(3,13.30),-.123); // board and recessed seam
+ near(top(3,13.23),-.09);near(top(3,13.337),-.123); // board and recessed seam
  near(top(-1.07,8.4),-.09);
- near(top(8,-1),-.2);assert.equal(top(-2.58,-2.38),undefined);
+ near(top(8,-1),-.2);assert.equal(top(-5.78,-2.38),undefined);
 });
 
 test('Finite courtyard uses opaque matte batches and no additional light',()=>{
  const bounds=new T.Box3().setFromObject(group);
- near(bounds.min.x,-2.60);near(bounds.max.x,22.4);near(bounds.min.z,-2.4);near(bounds.max.z,15.4);
+ near(bounds.min.x,-5.80);near(bounds.max.x,25.6);near(bounds.min.z,-2.4);near(bounds.max.z,17.8);
  near(bounds.min.y,-.369);assert.ok(bounds.max.y>1.5&&bounds.max.y<=2.02);
  assert.ok(group.children.length<=8);
  group.traverse(m=>{

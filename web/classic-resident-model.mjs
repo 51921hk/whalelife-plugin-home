@@ -1,4 +1,5 @@
 /*! SPDX-License-Identifier: AGPL-3.0-only. See LICENSE-ADDITIONAL. */
+import {motionPlayer,classicMotionRig} from './custom-motion.mjs';
 import * as T from './vendor/three.mjs';
 import {springRig} from './resident-spring.mjs';
 import {armGuard} from './classic-resident-contact.mjs';
@@ -31,7 +32,7 @@ export function gestures(template){
    let angles,gesture;
    const phone=usingPhone(p);
    if(phone){gesture=({phoneRead:'滑动翻页',phoneChat:'看群消息',phoneBili:'浏览视频'})[p.handset];angles=relaxed}
-   else if(p.motion==='walk')angles=relaxed;
+   else if(p.motion==='walk'||p.motionId)angles=relaxed;
    else if(p.kind==='groom'){gesture='对镜理发';angles=[-.93-.17*wave,-1.30-.10*wave,-.33,-.55]}
    else if(p.kind==='shoes'||p.entryAction==='shoes'){gesture=p.adjustShoes?'整理鞋履':'换鞋';angles=p.adjustShoes?[-.31-.05*wave,-.19,-.29+.04*wave,-.19]:[-.47-.10*wave,-.27,-.45+.09*wave,-.26]}
    else if(p.kind==='entryMirror'||p.entryAction==='entryMirror'){gesture='整理衣领';angles=[-.40,-1.45-.12*wave,-.42,-1.42+.12*wave]}
@@ -91,9 +92,14 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
  const rest=bedRest(furniture,refreshShadows);let expression,change;
  const actor=new T.Group(),body=new T.Group();actor.name=guest?'同住者':'主住户';actor.visible=false;actor.add(body);scene.add(actor);
  const contact=soleContacts(actor);
- let spring,guard,feet,phone,head,headY,headZ,neck;
+ let custom,spring,guard,feet,phone,head,headY,headZ,neck;
  let reaction=null;
  const localHit=new T.Vector3();
+ // Reuse the local smile and nod, without creating a touch chat turn.
+ document.addEventListener('home:gift',e=>{
+  if(!actor.visible||guest!==(e.detail.resident==='companion'))return;
+  reaction={kind:'pat',side:guest?-1:1,at:performance.now()};redraw();
+ });
  function touch(ray,time){
   const volume=pickVolumes[0];if(!head||!volume||!actor.visible)return;
   pickSphere.center.copy(volume.point).applyMatrix4(head.matrixWorld);pickSphere.radius=volume.r;
@@ -141,6 +147,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
     pickVolumes.push({joint,point,r:r*scale});
    }
    // Sample the actual sitter's pelvis. Its rest height differs from a human-proportioned rig.
+   custom=motionPlayer(classicMotionRig(template),stage,redraw);
    rig=rigControl(template);template.traverse(b=>{if(b.isBone)jointBlend.push([b,new T.Quaternion()])});
    const hip=hipJoint=template.getObjectByName('Hips');
    if(hip&&clips.has('sit_idle')){
@@ -160,7 +167,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
  function step(p,time,view){
   if(p?.motion!=='lie')rest.clear();
   actor.visible=!!p&&p.motion!=='away'&&!!mixer;
-  if(!p||p.motion==='away'){phone?.pose(null);if(p&&spring)spring.step(p,0,true);if(facing!==undefined)expression?.reset();facing=undefined;delete stage.dataset.residentMotion;delete stage.dataset.residentGesture;return false}
+  if(!p||p.motion==='away'){custom?.(null,time);phone?.pose(null);if(p&&spring)spring.step(p,0,true);if(facing!==undefined)expression?.reset();facing=undefined;delete stage.dataset.residentMotion;delete stage.dataset.residentGesture;return false}
   if(loading){actor.visible=false;return false}
   if(!mixer){void load();return false}
   change(p.wear);
@@ -259,6 +266,7 @@ export function residentModel(scene,stage,redraw,furniture,refreshShadows,profil
   if(reaction&&(time-reaction.at>1950||lie))reaction=null;
   if(reaction){p.touch=reaction;p.touchAge=(time-reaction.at)*.001;stage.dataset.reaction=reaction.kind}
   else if(stage.dataset.reaction){delete stage.dataset.reaction;delete p.touch;delete p.touchAge}
+  if(custom(p,time))stage.dataset.residentGesture='custom';
   expression.step(p,dt,facing,view,reduced.matches);
   guard(p,dt);rig.finish(!walking);rig.fingers(p,dt);
   hipJoint.updateWorldMatrix(true,true);phone.pose(p);

@@ -19,20 +19,64 @@ export function weatherPanel(getScene){
   last=key;current=v;
   for(const b of box.children)b.setAttribute('aria-pressed',String(b.dataset.sky===v.weather));
   for(const k of ['auto','plants','lights'])$('wx-'+k).checked=v[k];
-  note.textContent=v.auto?'每两小时轮换，手选后固定':'仅模拟家中天气，不使用定位';
+  $('wx-real').setAttribute('aria-pressed',String(!!v.real));
+  $('wx-manual').hidden=$('wx-sync').hidden=!v.real;
+  const status=v.syncedAt?skies[v.weather]+' · '+v.temperature+' °C · '+new Date(v.syncedAt).toTimeString().slice(0,5)+' 同步':'正在同步天气…';
+  if(message?.textContent.startsWith('正在刷新'))message.textContent='';
+  $('wx-reading').textContent=note.textContent=v.real?
+   (v.stale?(v.syncedAt?'暂时离线，沿用 '+status:'暂时离线，保持当前天气，稍后自动重试'):status):
+    v.auto?'每两小时轮换，手选后固定':'仅模拟家中天气，不使用定位';
   getScene()?.environment(v);
   // Fetch the revised built-in window title through the normal agenda clients.
   if(changed)document.dispatchEvent(new Event('home:rhythm'));
  }
- async function save(key,value){
+ const dialog=$('wx-dialog'),message=$('wx-message'),choices=$('wx-choices');
+ async function command(cmd){
+  const res=await fetch('./weather',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cmd),signal:AbortSignal.timeout(6400)});
+  const v=await res.json();if(!res.ok||v.error)throw Error(v.error||'请求失败，请重试');
+  return v;
+ }
+ $('wx-real').onclick=()=>{message.textContent='';dialog.showModal()};
+ $('wx-close').onclick=()=>dialog.close();
+ $('wx-manual').onclick=()=>void save('weather',current.weather);
+ let seq=0;
+ dialog.onclose=()=>{
+  $('home-atmosphere').open=true;
+  seq++;choices.replaceChildren();$('wx-follow').reset();$('wx-search').reset();
+ };
+ async function search(cmd){
+  const id=++seq;message.textContent='正在查询城市…';choices.replaceChildren();
+  try{
+   const {places}=await command(cmd);
+   if(id!==seq)return;
+   message.textContent=places.length?'选择一座城市，确认后再启用。':'没找到城市，可以直接填写经纬度。';
+   for(const p of places){
+    const b=document.createElement('button');b.type='button';b.textContent=p.label;
+    b.onclick=()=>{
+     $('wx-lat').value=p.latitude;$('wx-lon').value=p.longitude;
+     message.textContent='已选择 '+p.label;choices.replaceChildren();$('wx-apply').focus();
+    };
+    choices.append(b);
+   }
+  }catch{if(seq===id)message.textContent='城市查询暂不可用，请稍后再试或填写经纬度。'}
+ }
+ $('wx-search').onsubmit=e=>{e.preventDefault();void search({op:'search',query:$('wx-city').value})};
+ $('wx-locate').onclick=()=>void search({op:'locate'});
+ $('wx-refresh').onclick=()=>void save(null,null,{op:'refresh'});
+ $('wx-follow').onsubmit=e=>{
+  e.preventDefault();
+  void save(null,null,{op:'follow',latitude:$('wx-lat').valueAsNumber,longitude:$('wx-lon').valueAsNumber});
+ };
+ async function save(key,value,cmd={key,value}){
   if(busy)return;
   busy=true;$('wx').inert=true;
   try{
-   const res=await fetch('./weather',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,value}),signal:AbortSignal.timeout(6000)});
-   const v=await res.json();if(!res.ok)throw Error(v.error);
+   const v=await command(cmd);
    adopt(v);
+   if(cmd.op==='follow')dialog.close();
+   if(cmd.op==='refresh')message.textContent=v.cached?'刚刚检查过，1 分钟内沿用这次结果。':'正在刷新，离线时保留当前天气。';
   }catch{
-   last='';adopt(current);note.textContent='未能保存，请重试';
+   last='';adopt(current);(dialog.open?message:note).textContent='未能保存，请重试';
   }finally{busy=false;$('wx').inert=false}
  }
  for(const [k,label] of Object.entries(skies)){
@@ -43,7 +87,14 @@ export function weatherPanel(getScene){
  for(const k of ['auto','plants','lights'])$('wx-'+k).onchange=e=>void save(k,e.target.checked);
  document.addEventListener('home:environment',e=>adopt(e.detail.climate));
  adopt(current);
- return ()=>current;
+ const climate=()=>current;
+ // Only on a completed scene load / wake, never from the frame loop.
+ climate.loaded=()=>{
+  if(!current.real)return;
+  void command({op:'load'}).then(adopt).catch(()=>{});
+ };
+ window.addEventListener('home:resume',climate.loaded);
+ return climate;
 }
 
 // Bubbles are projected on top of the two characters, not new objects in the

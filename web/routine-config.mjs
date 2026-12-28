@@ -3,6 +3,7 @@
 export const periods={dawn:'清晨',afternoon:'午后',dusk:'黄昏',night:'夜晚'};
 export const tempos={slow:1.5,normal:1,quick:.7};
 export const targets=['all','primary','companion'];
+export const motionCategory=kind=>kind==='window'?'standing':['sofa','terrace'].includes(kind)?'leisure':null;
 export const templates={sofa:'客厅 · 沙发坐姿',desk:'书桌 · 电脑椅坐姿',window:'窗边 · 站立',terrace:'露台 · 长凳坐姿',stroll:'室内 · 多点散步',garden:'庭院 · 小径散步',nap:'卧室 · 床铺休息',meal:'餐厅 · 餐椅用餐',cook:'厨房 · 台面料理'};
 export const sections=[
  ['短动作',10,20,{wash:'洗漱',groom:'镜前梳理',entryMirror:'整理仪容',shoes:'玄关换鞋',bathroom:'去卫生间'}],
@@ -66,15 +67,23 @@ export function validate(raw){
   check(typeof e.id==='string'&&/^c-[a-f0-9-]{36}$/.test(e.id)&&!seen.has(e.id),'活动编号不正确');seen.add(e.id);
   check(targets.includes(e.scope)&&Object.hasOwn(templates,e.kind)&&Array.isArray(e.periods)&&e.periods.length>0&&e.periods.every(k=>Object.hasOwn(periods,k)),'请选择有效的模板、住户和允许时段');
   check(typeof e.title==='string'&&e.title.trim().length>0&&e.title.length<=40&&typeof e.note==='string'&&e.note.length<=140&&!/[\x00-\x1f<>]/.test(e.title+e.note),'请填写 1 到 40 字的名称，描述最多 140 字');
-  return {id:e.id,title:e.title.trim(),note:e.note.trim(),kind:e.kind,scope:e.scope,periods:[...new Set(e.periods)],...interval(e,'custom')};
+  if(e.motionId!=null)check(motionCategory(e.kind)&&typeof e.motionId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(e.motionId),'动作编号无效，或此模板不支持自定义动作');
+  return {id:e.id,...(e.motionId?{motionId:e.motionId}:{}),title:e.title.trim(),note:e.note.trim(),kind:e.kind,scope:e.scope,periods:[...new Set(e.periods)],...interval(e,'custom')};
  });
  return {revision:raw.revision,all:config(raw.all),primary:raw.primary==null?null:config(raw.primary),companion:raw.companion==null?null:config(raw.companion),custom};
+}
+// Validation may reorder keys. Compare the factory fields, independent
+// of insertion order, without forcing validation of an in-progress form.
+function matchesDefaults(value,expected){
+ if(typeof expected!=='object')return value===expected;
+ return Object.entries(expected).every(([key,v])=>matchesDefaults(value?.[key],v));
 }
 export function reset(doc,role){
  if(role==='all')return {...blank(),revision:doc.revision};
  if(!targets.includes(role))throw Error('请选择住户');
  const other=role==='primary'?'companion':'primary';
- return {...doc,[role]:JSON.stringify(doc.all)===JSON.stringify(defaults())?null:defaults(),
+ const factory=defaults();
+ return {...doc,[role]:matchesDefaults(doc.all,factory)?null:factory,
   custom:doc.custom.filter(e=>e.scope!==role).map(e=>e.scope==='all'?{...e,scope:other}:e)};
 }
 export const itemOf=(cfg,a)=>a?.customId?cfg.custom.find(x=>x.id===a.customId):cfg.items[a?.kind];
